@@ -355,9 +355,13 @@ export default function App() {
         const overallPromise = analyzeGroupOverall(payload);
         const pairsPromise = analyzeGroupPairs(payload);
 
-        // 1:1 궁합 완료 시 즉시 state에 반영 (overall보다 먼저 오면 pairs만 먼저 저장)
+        // pairs 결과를 보관 (overall 완료 시점에 이미 와 있으면 병합용, 나중에 오면 state만 갱신)
+        const pairsResultRef: { current: unknown[] | undefined } = { current: undefined };
+
+        // 1:1 궁합 완료 시 ref에 저장 + state 반영 (overall보다 먼저 와도 알림은 안 띄움)
         pairsPromise.then((pairsResult) => {
           if (pairsResult.success && "pairs" in pairsResult && Array.isArray(pairsResult.pairs)) {
+            pairsResultRef.current = pairsResult.pairs;
             setGroupAnalysisResult((prev) =>
               prev
                 ? { ...prev, pairs: pairsResult.pairs }
@@ -371,20 +375,21 @@ export default function App() {
           }
         });
 
-        // 전체 궁합 응답 대기 → 성공 시 기존 state(이미 온 pairs) 유지하며 병합 후 결과 페이지 이동
-        const [overallResult, pairsResult] = await Promise.all([overallPromise, pairsPromise]);
+        // overall만 도착하면 분석 완료로 간주 → 알림 표시 및 결과 페이지 이동 (pairs는 기다리지 않음)
+        const overallResult = await overallPromise;
         if (!overallResult.success || !("overall" in overallResult)) {
           setAnalysisError("error" in overallResult ? overallResult.error : "전체 궁합 분석에 실패했습니다.");
           setIsAnalyzing(false);
           return;
         }
-        
+
         const finalGroupResult = {
           success: true,
           timestamp: overallResult.timestamp ?? payload.timestamp ?? "",
           members: overallResult.members ?? [],
           overall: overallResult.overall,
-          pairs: pairsResult.success && "pairs" in pairsResult ? pairsResult.pairs : [],
+          // pairs가 아직 안 왔으면 undefined → 결과 페이지에서 "1:1 궁합 분석 중..." 표시
+          pairs: pairsResultRef.current ?? undefined,
         };
         
         setGroupAnalysisResult(finalGroupResult);
