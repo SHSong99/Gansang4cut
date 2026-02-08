@@ -651,7 +651,7 @@ export const FaceAnalysis: React.FC<FaceAnalysisProps> = ({ image, scores, featu
                                         <div className="text-gray-700 text-base leading-[1.75]">
                                             {/* 한줄요약 — 사주 기반 임팩트 */}
                                             {hookLine && (
-                                                <p className="text-lg font-semibold text-gray-900 mb-3">{hookLine}</p>
+                                                <p className="text-lg font-bold text-gray-900 mb-3">{hookLine}</p>
                                             )}
                                             {/* 소제목 + 호버 (고정) */}
                                             <div className="flex items-center gap-2 mb-2">
