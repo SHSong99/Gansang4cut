@@ -1706,7 +1706,7 @@ export const UploadSection: React.FC<UploadSectionProps> = ({
                               <div className="w-10 h-10 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center shadow-inner">
                                 <Camera size={20} />
                               </div>
-                              <span className="text-[10px] font-bold text-center leading-tight">
+                              <span className="text-xs font-bold text-center leading-tight">
                                 얼굴 사진
                                 <br />
                                 비추기
