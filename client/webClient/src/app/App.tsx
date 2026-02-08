@@ -365,10 +365,12 @@ export default function App() {
               name1: p.name1 || p.member1,
               name2: p.name2 || p.member2,
               score: p.score,
-              summary: p.summary || p.reason,
+              reason: p.reason || "",
+              summary: p.summary || "",
               strengths: p.strengths || [],
               cautions: p.cautions || [],
               tips: p.tips || [],
+              romanceLines: p.romanceLines || p.romance_lines || [],
             })) || [],
           };
           await updateGroupAnalysis(uuid, saveData);

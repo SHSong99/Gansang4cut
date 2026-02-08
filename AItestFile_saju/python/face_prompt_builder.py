@@ -1047,10 +1047,10 @@ def build_group_overall_prompt(members_data: List[Dict[str, Any]]) -> tuple:
      (1) **whySentence**: **선정 이유 한 줄** — 왜 이 사람을 문제아로 뽑았는지 한 문장. 일상어로.
      (2) **survivalStrategy**: **그 문제아의 생존 전략** — 그 사람이 이 모임에서 잘 살아남으려면 어떻게 해야 하는지 2~4가지(문자열 배열). 일상어, 자연스럽게.
      (3) **guidelines**: **그래서 모임이 오래 가려면** — (그 사람 때문에) 뭘 고쳐야 하는지 3~4가지(문자열 배열). 일상어, 과장·추측 넣어서 재밌게.
-5-1. **personality.improvement**와 **maintenance 전부**에 멤버 이름을 실제로 많이 넣을 것. "OOO", "XXX" 대신 입력된 이름 사용.
-5-2. **personality 전부(title, harmony, comprehensive)** 는 **존댓말 + 일상어** 사용. 오행·5행·명리 용어는 출력에 쓰지 말 것. harmony, comprehensive는 **존댓말**(예: ~입니다, ~해요, ~세요)로 **누구나 알아듣는 말**로. **improvement·maintenance만** 과장·추측 넣어서 재밌게.
+5-1. **maintenance 전부**에 멤버 이름을 실제로 많이 넣을 것. "OOO", "XXX" 대신 입력된 이름 사용.
+5-2. **personality 전부(title, harmony, comprehensive)** 는 **존댓말 + 일상어** 사용. 오행·5행·명리 용어는 출력에 쓰지 말 것. harmony, comprehensive는 **존댓말**(예: ~입니다, ~해요, ~세요)로 **누구나 알아듣는 말**로. **maintenance만** 과장·추측 넣어서 재밌게.
 6. **personality(우리팀을 한마디로 정의)** 에서는 **오행·5행·목화토금수·상생·상극 등 사주/명리 용어를 절대 쓰지 말 것.** **존댓말 + 일상어** 사용해서 누구나 알아듣기 쉽게. personality.title은 재미있고 짧은 한마디(25자 내외). 말장난·재치 OK. 예: "완벽하게 맞지는 않지만, 이상하게 끊어지지도 않는 모임이에요", "서로 말 안 해도 눈치만으로 돌아가는 편한 모임이에요". personality.harmony, comprehensive도 **출력 문장에 오행/명리 용어 넣지 말고** 존댓말 + 일상어로 풀어서 쓸 것.
-7. **문장 형식 금지**: personality.harmony, comprehensive, improvement, teamwork의 *Detail, maintenance의 maintenanceCards, members의 description/strengths/warnings 등 **모든 문자열 필드**에서 다음을 절대 사용하지 마세요.
+7. **문장 형식 금지**: personality.harmony, comprehensive, teamwork의 *Detail, maintenance의 maintenanceCards, members의 description/strengths/warnings 등 **모든 문자열 필드**에서 다음을 절대 사용하지 마세요.
    - 이모지(✅, 🔹, →, • 등)
    - "해석:", "✅ 해석:", "→" 같은 접두어·라벨
    - 불릿·화살표로 시작하는 리스트형 문장(본문만 산문으로 연속 작성할 것)."""
@@ -1065,8 +1065,7 @@ def build_group_overall_prompt(members_data: List[Dict[str, Any]]) -> tuple:
   "personality": {{
     "title": "우리팀을 한마디로 정의. 존댓말 + 일상어만, 오행/5행 언급 금지. 25자 내외 (예: 완벽하게 맞지는 않지만 이상하게 끊어지지도 않는 모임이에요 / 서로 말 안 해도 눈치만으로 돌아가는 편한 모임이에요)",
     "harmony": "모임의 조화 및 균형. 존댓말 + 일상어로만 3~5문장. 오행·명리 용어 쓰지 말 것. 이모지·해석 접두어 없이 (예: ~입니다, ~해요, ~세요)",
-    "comprehensive": "종합 궁합, 각 멤버 역할과 구조. 존댓말 + 일상어로만 4~6문장. 오행·명리 용어 쓰지 말 것 (예: ~입니다, ~해요, ~세요)",
-    "improvement": "모임을 오래 가게 만드는 방법. **일상어**로 자연스럽게(친구한테 말하듯). 과장·추측 넣어서 재밌게. 멤버 이름 실제로. 예: 정현이 말 많이 하면 승연이 피곤해함. 말 줄이는 게 좋음. 한 달에 한두 번이 딱임. 더 자주 만나면 다 지쳐서 해체 직행. 딱딱한 표현 금지"
+    "comprehensive": "종합 궁합, 각 멤버 역할과 구조. 존댓말 + 일상어로만 4~6문장. 오행·명리 용어 쓰지 말 것 (예: ~입니다, ~해요, ~세요)"
   }},
   "teamwork": {{
     "communication": 0~100 정수,
@@ -1080,7 +1079,9 @@ def build_group_overall_prompt(members_data: List[Dict[str, Any]]) -> tuple:
     "maintenanceCards": [
       {{ "label": "말장난 (예: 박윤환한테 돈 통)", "title": "드립 제목 (예: 표경보 아이디어는 별도 창구)", "description": "일상어로 자연스럽게. 과장·추측 넣어서 재밌게. 실제 이름 넣기. 예: 윤환이 조용하면 다 행복해함. 경보 말은 메모해두고 나중에 보면 됨" }}
     ],
-    "problemChild": {{ "name": "멤버이름(문제아 1명)", "whySentence": "선정 이유 한 줄 (왜 이 사람을 문제아로 뽑았는지)", "survivalStrategy": ["그 문제아의 생존 전략 1", "2", "3"], "guidelines": ["그래서 모임이 오래 가려면 고칠 점 1", "2", "3"] }}
+    "problemChild": {{ "name": "멤버이름(문제아 1명)", "whySentence": "선정 이유 한 줄 (왜 이 사람을 문제아로 뽑았는지)", "survivalStrategy": ["그 문제아의 생존 전략 1", "2", "3"], "guidelines": ["그래서 모임이 오래 가려면 고칠 점 1", "2", "3"] }},
+    "richestPerson": {{ "name": "멤버이름(가장 성공할 것 같은 사람 1명)", "whySentence": "선정 이유 한 줄 (사주 특성 기반, 일상어로 재밌게. 예: OO이가 제일 돈 복이 났어요)", "detailedReasons": ["사주 특성 기반 선정 이유 1 (일상어로)", "사주 특성 기반 선정 이유 2", "사주 특성 기반 선정 이유 3"] }},
+    "keyPerson": {{ "name": "멤버이름(모임의 핵심 인물 1명)", "whySentence": "선정 이유 한 줄 (왜 이 사람이 핵심인지, 일상어로 재밌게)", "tips": ["이 사람을 잡아두려면 1", "2", "3"] }}
   }},
   "members": [
     {{
@@ -1094,8 +1095,8 @@ def build_group_overall_prompt(members_data: List[Dict[str, Any]]) -> tuple:
   ]
 }}
 
-members 배열은 반드시 {len(members_data)}명, 위 이름 순서대로 작성하세요. compatibility.score는 0~1000 사이 정수(예: 327, 518, 891) 하나만 출력하세요. maintenance에는 maintenanceCards + **problemChild** 포함. problemChild: name, whySentence(선정 이유 한 줄), survivalStrategy(그 문제아 생존 전략 2~4개), guidelines(모임이 오래 가려면 고칠 점 3~4개). maintenanceCards 2~6개. **improvement·maintenance 전부 일상어로 자연스럽게, 과장·추측 넣어서 재밌게**, 멤버 이름 실제로, 딱딱한 표현 금지. JSON만 출력하세요.
-**문장 규칙**: harmony, comprehensive, *Detail에는 존댓말로 작성하고 이모지·해석 접두어 없이. **improvement·maintenance**는 일상어, 자연스러운 말투, 과장·추측 넣어서 재밌게."""
+members 배열은 반드시 {len(members_data)}명, 위 이름 순서대로 작성하세요. compatibility.score는 0~1000 사이 정수(예: 327, 518, 891) 하나만 출력하세요. maintenance에는 maintenanceCards + **problemChild** + **richestPerson** + **keyPerson** 포함. problemChild: name, whySentence(선정 이유 한 줄), survivalStrategy(그 문제아 생존 전략 2~4개), guidelines(모임이 오래 가려면 고칠 점 3~4개). richestPerson: name, whySentence(선정 이유 한 줄), detailedReasons(사주 특성 기반 선정 이유 3~4개, 문자열 배열). keyPerson: name, whySentence(선정 이유 한 줄), tips(이 사람을 잡아두려면 2~4개). maintenanceCards 2~6개. **maintenance 전부 일상어로 자연스럽게, 과장·추측 넣어서 재밌게**, 멤버 이름 실제로, 딱딱한 표현 금지. JSON만 출력하세요.
+**문장 규칙**: harmony, comprehensive, *Detail에는 존댓말로 작성하고 이모지·해석 접두어 없이. **maintenance**는 일상어, 자연스러운 말투, 과장·추측 넣어서 재밌게."""
 
     return system_prompt, user_prompt
 
