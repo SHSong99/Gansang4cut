@@ -9,7 +9,7 @@ export type GroupAnalysisResult = {
     groupCombination?: string;
 } | null;
 
-interface GroupAnalysisSectionProps {
+export interface GroupAnalysisSectionProps {
     groupMembers?: GroupMember[];
     /** 모임 궁합 API 응답. 연결 후 결과 화면에서 데이터 렌더링에 사용 */
     groupAnalysisResult?: GroupAnalysisResult;

@@ -6,18 +6,16 @@ import { Layout } from "./layout/Layout";
 import { HomePage } from "./pages/HomePage";
 import { UploadPage } from "./pages/UploadPage";
 import { AnalyzingPage } from "./pages/AnalyzingPage";
-import { AnalyzingSection } from "@/features/upload/components/AnalyzingSection";
-import { AnalysisSection } from "@/features/personal/AnalysisSection";
-import { SharedAnalysisSection } from "@/features/personal/SharedAnalysisSection";
-import { GroupAnalysisSection } from "@/features/group/GroupAnalysisSection";
-import { SharedGroupAnalysisSection } from "@/features/group/SharedGroupAnalysisSection";
-import { RankingSection } from "@/features/ranking/components/RankingSection";
-import { PhotoBoothSection } from "@/features/photo/components/PhotoBoothSection";
+import { ResultPage } from "./pages/ResultPage";
+import { SharedPersonalResultPage } from "./pages/SharedPersonalResultPage";
+import { SharedGroupResultPage } from "./pages/SharedGroupResultPage";
+import { RankingPage } from "./pages/RankingPage";
+import { PhotoBoothPage } from "./pages/PhotoBoothPage";
 import { TurtleGuide } from "@/shared/components/TurtleGuide";
 import { HideTurtleGuideProvider, useHideTurtleGuide } from "@/shared/contexts/HideTurtleGuideContext";
 import { Toast } from "@/shared/components/Toast";
 import { ActionButton } from "@/shared/ui/core/ActionButton";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { Trophy } from "lucide-react";
 import logoImage from "@/assets/film.png";
 import {
@@ -703,217 +701,159 @@ export default function App() {
               />
             )}
 
-            {/* 모임 궁합 분석하기 결과창: PERSONAL_RESULT뿐 아니라 GROUP_RESULT도 포함해야 /group/result에서 화면이 렌더됨 (git pull 후 조건이 PERSONAL_RESULT만 있으면 결과창 안 나옴) */}
             {(pathname === ROUTES.PERSONAL_RESULT || pathname === ROUTES.GROUP_RESULT) && (
-              <motion.div
-                key={pathname === ROUTES.GROUP_RESULT ? "group-result" : "personal-result"}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.4 }}
-                className="w-full h-full"
-              >
-                {pathname === ROUTES.GROUP_RESULT ? (
-                  <GroupAnalysisSection
-                    groupMembers={groupMembers}
-                    groupAnalysisResult={groupAnalysisResult}
-                    isAnalyzing={isAnalyzing}
-                    onViewRanking={handleViewRanking}
-                    onViewRankingViewOnly={handleViewRankingViewOnly}
-                    hasRegisteredRanking={hasRegisteredRanking}
-                    onTabChange={setGroupResultTab}
-                    onNavigateToPhotoBooth={() =>
-                      navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "group" } })
-                    }
-                    analysisUuid={currentGroupUuid}
-                  />
-                ) : (
-                  <AnalysisSection
-                    images={images}
-                    onRestart={handleRestart}
-                    onTabChange={setPersonalResultTab}
-                    onNavigateToPhotoBooth={() =>
-                      navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode } })
-                    }
-                    frameImage={frameImageState || location.state?.frameImage}
-                    fromPhotoBooth={fromPhotoBoothState || location.state?.fromPhotoBooth}
-                    faceAnalysisResult={faceAnalysisResult?.stage1}
-                    totalReview={faceAnalysisResult?.totalReview}
-                    isLoading={isAnalyzing}
-                    loadingRemaining={loadingRemaining}
-                    loadingConstitution={loadingConstitution}
-                    analysisUuid={currentPersonalUuid}
-                    ensureSavedForShare={() => firstSavePromiseRef.current ?? Promise.resolve()}
-                  />
-                )}
-              </motion.div>
+              <ResultPage
+                pathname={pathname}
+                groupProps={{
+                  groupMembers,
+                  groupAnalysisResult,
+                  isAnalyzing,
+                  onViewRanking: handleViewRanking,
+                  onViewRankingViewOnly: handleViewRankingViewOnly,
+                  hasRegisteredRanking,
+                  onTabChange: setGroupResultTab,
+                  onNavigateToPhotoBooth: () =>
+                    navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "group" } }),
+                  analysisUuid: currentGroupUuid,
+                }}
+                personalProps={{
+                  images,
+                  onRestart: handleRestart,
+                  onTabChange: setPersonalResultTab,
+                  onNavigateToPhotoBooth: () =>
+                    navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode } }),
+                  frameImage: frameImageState || location.state?.frameImage,
+                  fromPhotoBooth: fromPhotoBoothState || location.state?.fromPhotoBooth,
+                  faceAnalysisResult: faceAnalysisResult?.stage1,
+                  totalReview: faceAnalysisResult?.totalReview,
+                  isLoading: isAnalyzing,
+                  loadingRemaining,
+                  loadingConstitution,
+                  analysisUuid: currentPersonalUuid,
+                  ensureSavedForShare: () => firstSavePromiseRef.current ?? Promise.resolve(),
+                }}
+              />
             )}
 
             {pathname === ROUTES.RANKING && (
-              <motion.div
-                key="ranking"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.4 }}
-                className="w-full h-full"
-              >
-                <RankingSection
-                  onBack={() => navigate(ROUTES.GROUP_RESULT)}
-                  userScore={groupScore}
-                  initialTeamName={userTeamName}
-                  fromAnalysis={fromAnalysis}
-                  memberNames={groupMembers.map((m) => m.name).filter(Boolean)}
-                  onRankingRegistered={() => setHasRegisteredRanking(true)}
-                />
-              </motion.div>
+              <RankingPage
+                onBack={() => navigate(ROUTES.GROUP_RESULT)}
+                userScore={groupScore}
+                initialTeamName={userTeamName}
+                fromAnalysis={fromAnalysis}
+                memberNames={groupMembers.map((m) => m.name).filter(Boolean)}
+                onRankingRegistered={() => setHasRegisteredRanking(true)}
+              />
             )}
 
-            {/* 개인 분석 공유 결과 페이지 */}
             {isPersonalSharePath(pathname) && (
-              <motion.div
-                key="shared-result"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.4 }}
-                className="w-full h-full"
-              >
-                {/* 현재 분석 중인 본인의 페이지인 경우 */}
-                {currentPersonalUuid && pathname === `/personal/${currentPersonalUuid}` ? (
-                  isAnalyzing ? (
-                    <AnalyzingSection
-                      isAnalyzing={isAnalyzing}
-                      analysisError={analysisError}
-                      analysisComplete={analysisDone}
-                      onRetry={() => {
-                        setAnalysisError(null);
-                        setCurrentPersonalUuid(null);
-                        navigate(getUploadPath("personal"));
-                      }}
-                    />
-                  ) : analysisDone && faceAnalysisResult ? (
-                    <AnalysisSection
-                      images={images}
-                      onRestart={handleRestart}
-                      onTabChange={setPersonalResultTab}
-                      onNavigateToPhotoBooth={() =>
-                        navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "personal" } })
+              <SharedPersonalResultPage
+                pathname={pathname}
+                currentPersonalUuid={currentPersonalUuid}
+                isAnalyzing={isAnalyzing}
+                analysisError={analysisError}
+                analysisDone={analysisDone}
+                faceAnalysisResult={faceAnalysisResult}
+                onRetryAnalyzing={() => {
+                  setAnalysisError(null);
+                  setCurrentPersonalUuid(null);
+                  navigate(getUploadPath("personal"));
+                }}
+                analysisSectionProps={
+                  analysisDone && faceAnalysisResult
+                    ? {
+                        images,
+                        onRestart: handleRestart,
+                        onTabChange: setPersonalResultTab,
+                        onNavigateToPhotoBooth: () =>
+                          navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "personal" } }),
+                        frameImage: frameImageState || location.state?.frameImage,
+                        fromPhotoBooth: fromPhotoBoothState || location.state?.fromPhotoBooth,
+                        faceAnalysisResult: faceAnalysisResult?.stage1,
+                        totalReview: faceAnalysisResult?.totalReview,
+                        isLoading: false,
+                        loadingRemaining,
+                        loadingConstitution,
+                        analysisUuid: currentPersonalUuid,
+                        ensureSavedForShare: () => firstSavePromiseRef.current ?? Promise.resolve(),
                       }
-                      frameImage={frameImageState || location.state?.frameImage}
-                      fromPhotoBooth={fromPhotoBoothState || location.state?.fromPhotoBooth}
-                      faceAnalysisResult={faceAnalysisResult?.stage1}
-                      totalReview={faceAnalysisResult?.totalReview}
-                      isLoading={false}
-                      loadingRemaining={loadingRemaining}
-                      loadingConstitution={loadingConstitution}
-                      analysisUuid={currentPersonalUuid}
-                      ensureSavedForShare={() => firstSavePromiseRef.current ?? Promise.resolve()}
-                    />
-                  ) : (
-                    <SharedAnalysisSection />
-                  )
-                ) : (
-                  <SharedAnalysisSection />
-                )}
-              </motion.div>
+                    : null
+                }
+              />
             )}
 
-            {/* 단체 분석 공유 결과 페이지 */}
             {isGroupSharePath(pathname) && (
-              <motion.div
-                key="shared-group-result"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.4 }}
-                className="w-full h-full"
-              >
-                {/* 현재 분석 중인 본인의 페이지인 경우 */}
-                {currentGroupUuid && pathname === `/group/share/${currentGroupUuid}` ? (
-                  isAnalyzing ? (
-                    <AnalyzingSection
-                      isAnalyzing={isAnalyzing}
-                      analysisError={analysisError}
-                      analysisComplete={analysisDone}
-                      onRetry={() => {
-                        setAnalysisError(null);
-                        setCurrentGroupUuid(null);
-                        navigate(getUploadPath("group"));
-                      }}
-                    />
-                  ) : analysisDone && groupAnalysisResult ? (
-                    <GroupAnalysisSection
-                      groupMembers={groupMembers}
-                      groupAnalysisResult={groupAnalysisResult}
-                      isAnalyzing={false}
-                      onViewRanking={handleViewRanking}
-                      onViewRankingViewOnly={handleViewRankingViewOnly}
-                      hasRegisteredRanking={hasRegisteredRanking}
-                      onTabChange={setGroupResultTab}
-                      onNavigateToPhotoBooth={() =>
-                        navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "group" } })
+              <SharedGroupResultPage
+                pathname={pathname}
+                currentGroupUuid={currentGroupUuid}
+                isAnalyzing={isAnalyzing}
+                analysisError={analysisError}
+                analysisDone={analysisDone}
+                groupAnalysisResult={groupAnalysisResult}
+                onRetryAnalyzing={() => {
+                  setAnalysisError(null);
+                  setCurrentGroupUuid(null);
+                  navigate(getUploadPath("group"));
+                }}
+                groupSectionProps={
+                  analysisDone && groupAnalysisResult
+                    ? {
+                        groupMembers,
+                        groupAnalysisResult,
+                        isAnalyzing: false,
+                        onViewRanking: handleViewRanking,
+                        onViewRankingViewOnly: handleViewRankingViewOnly,
+                        hasRegisteredRanking,
+                        onTabChange: setGroupResultTab,
+                        onNavigateToPhotoBooth: () =>
+                          navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "group" } }),
+                        analysisUuid: currentGroupUuid,
                       }
-                      analysisUuid={currentGroupUuid}
-                    />
-                  ) : (
-                    <SharedGroupAnalysisSection />
-                  )
-                ) : (
-                  <SharedGroupAnalysisSection />
-                )}
-              </motion.div>
+                    : null
+                }
+              />
             )}
 
             {pathname === ROUTES.PHOTO_BOOTH && (
-              <motion.div
-                key="photo-booth"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.4 }}
-                className="w-full h-full"
-              >
-                <PhotoBoothSection
-                  mode={photoBoothMode}
-                  analysisDone={analysisDone}
-                  onNavigateToResult={() => navigate(getResultPath(photoBoothMode))}
-                  onStepChange={(isCapturing) => setIsPhotoBoothCapturing(isCapturing)}
-                  onBack={() => {
-                    if (analysisDone) {
-                      navigate(getResultPath(photoBoothMode));
-                    } else {
-                      navigate(getAnalyzingPath(photoBoothMode));
-                    }
-                  }}
-                  onComplete={(photos) => {
-                    const storageKey =
-                      photoBoothMode === "personal"
-                        ? "photoBoothSets_personal"
-                        : "photoBoothSets_group";
-                    const newSet = {
-                      id: Date.now().toString(),
-                      photos: photos,
-                      createdAt: new Date().toISOString(),
-                    };
-                    const existing = JSON.parse(
-                      localStorage.getItem(storageKey) || "[]"
-                    );
-                    existing.unshift(newSet);
-                    const toSave = existing.slice(0, 1);
-                    try {
-                      localStorage.setItem(storageKey, JSON.stringify(toSave));
-                    } catch {
-                      // QuotaExceededError 등: 저장 실패해도 진행 (갤러리 미반영)
-                    }
-                    if (analysisDone) {
-                      navigate(getResultPath(photoBoothMode));
-                    } else {
-                      navigate(getAnalyzingPath(photoBoothMode));
-                    }
-                  }}
-                />
-              </motion.div>
+              <PhotoBoothPage
+                mode={photoBoothMode}
+                analysisDone={analysisDone}
+                onNavigateToResult={() => navigate(getResultPath(photoBoothMode))}
+                onStepChange={(isCapturing) => setIsPhotoBoothCapturing(isCapturing)}
+                onBack={() => {
+                  if (analysisDone) {
+                    navigate(getResultPath(photoBoothMode));
+                  } else {
+                    navigate(getAnalyzingPath(photoBoothMode));
+                  }
+                }}
+                onComplete={(photos) => {
+                  const storageKey =
+                    photoBoothMode === "personal"
+                      ? "photoBoothSets_personal"
+                      : "photoBoothSets_group";
+                  const newSet = {
+                    id: Date.now().toString(),
+                    photos: photos,
+                    createdAt: new Date().toISOString(),
+                  };
+                  const existing = JSON.parse(
+                    localStorage.getItem(storageKey) || "[]"
+                  );
+                  existing.unshift(newSet);
+                  const toSave = existing.slice(0, 1);
+                  try {
+                    localStorage.setItem(storageKey, JSON.stringify(toSave));
+                  } catch {
+                    // QuotaExceededError 등: 저장 실패해도 진행 (갤러리 미반영)
+                  }
+                  if (analysisDone) {
+                    navigate(getResultPath(photoBoothMode));
+                  } else {
+                    navigate(getAnalyzingPath(photoBoothMode));
+                  }
+                }}
+              />
             )}
 
           </AnimatePresence>

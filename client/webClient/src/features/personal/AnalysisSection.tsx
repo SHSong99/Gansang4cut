@@ -18,7 +18,7 @@ import { TabNavigation } from "@/shared/components/TabNavigation";
 import { GlassCard } from "@/shared/ui/core/GlassCard";
 
 // --- Types ---
-interface AnalysisSectionProps {
+export interface AnalysisSectionProps {
     images?: string[];
     onRestart: () => void;
     onNavigateToPhotoBooth?: () => void;

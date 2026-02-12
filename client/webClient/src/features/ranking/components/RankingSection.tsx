@@ -138,7 +138,7 @@ function ScoreCircle({
   );
 }
 
-interface RankingSectionProps {
+export interface RankingSectionProps {
   onBack: () => void;
   userScore: number;
   initialTeamName: string;

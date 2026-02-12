@@ -21,7 +21,7 @@ import frame02 from "@/assets/frame_02.png";
 import ssafy02 from "@/assets/ssafy_02.png";
 import shutterSound from "@/assets/shutter_sound.mp3";
 
-interface PhotoBoothSectionProps {
+export interface PhotoBoothSectionProps {
   onBack: () => void;
   onComplete: (photos: string[]) => void;
   mode?: AnalyzeMode;
