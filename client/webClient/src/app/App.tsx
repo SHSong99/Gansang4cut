@@ -5,6 +5,7 @@ import { useNavigate, useLocation, useSearchParams, Routes, Route } from "react-
 import { Layout } from "./layout/Layout";
 import { HomePage } from "./pages/HomePage";
 import { UploadPage } from "./pages/UploadPage";
+import { AnalyzingPage } from "./pages/AnalyzingPage";
 import { AnalyzingSection } from "@/features/upload/components/AnalyzingSection";
 import { AnalysisSection } from "@/features/personal/AnalysisSection";
 import { SharedAnalysisSection } from "@/features/personal/SharedAnalysisSection";
@@ -691,24 +692,15 @@ export default function App() {
             )}
 
             {pathname === ROUTES.ANALYZING && (
-              <motion.div
-                key="analyzing"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="w-full h-full"
-              >
-                <AnalyzingSection
-                  isAnalyzing={isAnalyzing}
-                  analysisError={analysisError}
-                  analysisComplete={analysisDone}
-                  onRetry={() => {
-                    // 재시도: upload 페이지로 돌아가기
-                    setAnalysisError(null);
-                    navigate(getUploadPath(mode));
-                  }}
-                />
-              </motion.div>
+              <AnalyzingPage
+                isAnalyzing={isAnalyzing}
+                analysisError={analysisError}
+                analysisComplete={analysisDone}
+                onRetry={() => {
+                  setAnalysisError(null);
+                  navigate(getUploadPath(mode));
+                }}
+              />
             )}
 
             {/* 모임 궁합 분석하기 결과창: PERSONAL_RESULT뿐 아니라 GROUP_RESULT도 포함해야 /group/result에서 화면이 렌더됨 (git pull 후 조건이 PERSONAL_RESULT만 있으면 결과창 안 나옴) */}

@@ -5,7 +5,7 @@ import { Sparkles, Search, Brain, Loader2, AlertCircle, CheckCircle2, RefreshCcw
 import { ActionButton } from "@/shared/ui/core/ActionButton";
 import { ANALYSIS_STEP_INTERVAL_MS } from "@/shared/config/analysis";
 
-interface AnalyzingSectionProps {
+export interface AnalyzingSectionProps {
   isAnalyzing?: boolean;
   analysisError?: string | null;
   analysisComplete?: boolean;
