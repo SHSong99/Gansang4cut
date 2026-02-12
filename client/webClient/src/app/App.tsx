@@ -34,20 +34,7 @@ import {
   isPersonalSharePath,
   isGroupSharePath,
 } from "@/shared/config/routes";
-import { 
-  analyzeFaceFirstInitial,
-  analyzeFaceFirstRemaining,
-  analyzeFaceSecond,
-  FaceAnalysisApiResponse,
-  TotalReview,
-  analyzeGroupOverall,
-  analyzeGroupPairs,
-} from "@/shared/api/faceAnalysisApi";
-import {
-  createPersonalAnalysisPlaceholder,
-  updatePersonalAnalysis,
-  PersonalAnalysisData,
-} from "@/shared/api/personalAnalysisApi";
+import { analyzeGroupOverall, analyzeGroupPairs } from "@/shared/api/faceAnalysisApi";
 import {
   createGroupAnalysisPlaceholder,
   updateGroupAnalysis,
@@ -106,8 +93,18 @@ export default function App() {
   const [groupResultTab, setGroupResultTab] = useState<"overall" | "pairs" | null>(null);
   const pathnameRef = useRef(location.pathname);
 
-  /** 개인 관상 분석 플로우 전용 상태·ref */
-  const personalFlow = usePersonalAnalysisFlow({ setIsAnalyzing, setAnalysisError });
+  /** 개인 관상 분석 플로우 전용 상태·ref·로직 */
+  const personalFlow = usePersonalAnalysisFlow({
+    setIsAnalyzing,
+    setAnalysisError,
+    setAnalysisDone,
+    setImages,
+    setFeatures,
+    setSaju,
+    setFaceMeshMetadata,
+    setShowAnalysisCompleteToast,
+    pathnameRef,
+  });
 
   // 결과 페이지 벗어나면 탭 초기화
   useEffect(() => {
@@ -177,220 +174,26 @@ export default function App() {
   ) => {
     const isGroupFlow = Boolean(members && members.length > 0);
 
-    // 개인 모드: 중복 실행 방지 (한 번에 12개 LLM 생성되지 않도록)
     if (!isGroupFlow) {
-      if (personalFlow.personalAnalyzingRef.current) return;
-      personalFlow.personalAnalyzingRef.current = true;
-    }
-
-    setAnalysisDone(false);
-    setAnalysisError(null);
-    personalFlow.setFaceAnalysisResult(null);
-    setImages(capturedImages);
-    setFeatures(selectedFeatures);
-    setSaju(sajuData);
-    if (members) {
-      setGroupMembers(members);
-      setUserTeamName("기운찬 도사님들의 모임");
-    }
-    if (!isGroupFlow && metadata) {
-      setFaceMeshMetadata(metadata);
-    }
-    if (isGroupFlow) {
-      setGroupAnalysisResult(null);
-      setFaceMeshMetadata(metadata ?? null);
-    }
-
-    // 개인 모드: placeholder 생성 후 analyzing 페이지로 이동, 분석 완료 후 UUID URL로 이동
-    if (!isGroupFlow) {
-      setIsAnalyzing(true);
-      try {
-        // 1. placeholder 생성하여 UUID 획득
-        const uuid = await createPersonalAnalysisPlaceholder();
-        personalFlow.setCurrentPersonalUuid(uuid);
-        
-        // 2. /analyzing 페이지로 이동 (분석중)
-        navigate(ROUTES.ANALYZING);
-        
-        // 3. 분석 시작
-        if (metadata?.faces && metadata.faces.length > 0) {
-          const birthTime =
-            sajuData.birthTimeUnknown
-              ? ""
-              : (sajuData.birthTime && String(sajuData.birthTime).trim()) || "00:00";
-          const requestData = {
-            timestamp: new Date().toISOString(),
-            faces: metadata.faces,
-            sajuData: {
-              gender: sajuData.gender as "male" | "female",
-              calendarType: sajuData.calendarType as "solar" | "lunar",
-              birthDate: sajuData.birthDate,
-              birthTime,
-              birthTimeUnknown: sajuData.birthTimeUnknown,
-            },
-          };
-
-          // ★ 3개 API 동시 호출 — first-initial(총평)만 await 후 즉시 결과 페이지, 나머지는 백그라운드 병합
-          personalFlow.setLoadingRemaining(true);
-          personalFlow.setLoadingConstitution(true);
-
-          const firstInitialPromise = analyzeFaceFirstInitial(requestData);
-          const firstRemainingPromise = analyzeFaceFirstRemaining(requestData);
-          const secondPromise = analyzeFaceSecond(requestData);
-
-          // --- 총평(first-initial)만 완료 대기 → 즉시 결과 페이지 이동 ---
-          const initialResult = await firstInitialPromise;
-          if (initialResult.error) {
-            setAnalysisError(initialResult.error);
-            personalFlow.setLoadingRemaining(false);
-            personalFlow.setLoadingConstitution(false);
-            setIsAnalyzing(false);
-            personalFlow.personalAnalyzingRef.current = false;
-            return;
-          }
-
-          const initialTotalReview: TotalReview = {
-            faceOverview: initialResult.totalReview?.faceOverview,
-          };
-          personalFlow.setFaceAnalysisResult({
-            stage1: initialResult.stage1,
-            totalReview: initialTotalReview,
-          });
-
-          // 1차 DB 저장 (총평 + stage1만) — 백그라운드로 보냄 (await 하지 않음)
-          // [확인용] 결과 페이지가 ~24초에 뜨는지, ~36초에 뜨는지 비교하려면:
-          // - 이전: await updatePersonalAnalysis → 총평(24초) + DB저장(수 초) 후에만 navigate → 36초대
-          // - 현재: DB 저장은 기다리지 않고, 총평 도착 직후 바로 결과 페이지로 이동.
-          //   → 결과 페이지가 ~24초에 뜨면, 36초 지연의 원인이 1차 DB 저장이었던 것으로 확인됨.
-          const saveData: PersonalAnalysisData = {
-            faceAnalysis: {
-              faceShape: initialResult.stage1?.faceAnalysis?.faceShape,
-              forehead: initialResult.stage1?.faceAnalysis?.forehead,
-              eyes: initialResult.stage1?.faceAnalysis?.eyes,
-              nose: initialResult.stage1?.faceAnalysis?.nose,
-              mouth: initialResult.stage1?.faceAnalysis?.mouth,
-              chin: initialResult.stage1?.faceAnalysis?.chin,
-              faceOverview: initialResult.totalReview?.faceOverview,
-            },
-            constitutionAnalysis: {
-              sajuInfo: initialResult.stage1?.sajuInfo,
-              totalReview: initialTotalReview,
-            },
-          };
-          const firstSavePromise = updatePersonalAnalysis(uuid, saveData).catch((saveError) => {
-            console.error('1차(총평) 분석 결과 DB 저장 실패:', saveError);
-          });
-          personalFlow.firstSavePromiseRef.current = firstSavePromise;
-
-          // 총평만 도착했으므로 즉시 결과 페이지로 이동 (DB 저장 완료를 기다리지 않음)
-          setAnalysisDone(true);
-          setIsAnalyzing(false);
-          personalFlow.personalAnalyzingRef.current = false;
-          if (isPhotoBoothPath(pathnameRef.current)) {
-            setShowAnalysisCompleteToast(true);
-          } else {
-            navigate(`/personal/${uuid}`);
-          }
-
-          // --- first-remaining: 인생회고·방향성·만남 백그라운드 병합 ---
-          firstRemainingPromise.then(async (remainingResult) => {
-            personalFlow.setLoadingRemaining(false);
-            if (!remainingResult.success) {
-              console.warn('나머지 관상(first-remaining) 분석 실패:', remainingResult.error);
-              return;
-            }
-            personalFlow.setFaceAnalysisResult((prev: FaceAnalysisApiResponse | null) => {
-              if (!prev) return prev;
-              const next = {
-                ...prev,
-                totalReview: {
-                  ...prev.totalReview,
-                  lifeReview: remainingResult.totalReview?.lifeReview,
-                  careerFortune: remainingResult.totalReview?.careerFortune,
-                  meetingCompatibility: remainingResult.totalReview?.meetingCompatibility,
-                },
-              };
-              updatePersonalAnalysis(uuid, {
-                faceAnalysis: {
-                  faceShape: prev.stage1?.faceAnalysis?.faceShape,
-                  forehead: prev.stage1?.faceAnalysis?.forehead,
-                  eyes: prev.stage1?.faceAnalysis?.eyes,
-                  nose: prev.stage1?.faceAnalysis?.nose,
-                  mouth: prev.stage1?.faceAnalysis?.mouth,
-                  chin: prev.stage1?.faceAnalysis?.chin,
-                  faceOverview: prev.totalReview?.faceOverview,
-                  careerFortune: remainingResult.totalReview?.careerFortune,
-                  lifeReview: remainingResult.totalReview?.lifeReview,
-                  meetingCompatibility: remainingResult.totalReview?.meetingCompatibility,
-                },
-                constitutionAnalysis: {
-                  sajuInfo: prev.stage1?.sajuInfo,
-                  totalReview: next.totalReview,
-                },
-              }).catch((err) => console.error('나머지 관상 DB 저장 실패:', err));
-              return next;
-            });
-          }).catch((err) => {
-            personalFlow.setLoadingRemaining(false);
-            console.error('나머지 관상 처리 오류:', err);
-          });
-
-          // --- second: 체질 + 웰스토리 백그라운드 병합 ---
-          secondPromise.then(async (secondResult) => {
-            personalFlow.setLoadingConstitution(false);
-            if (!secondResult.success) {
-              console.warn('2차(체질/메뉴) 분석 실패:', secondResult.error);
-              return;
-            }
-            personalFlow.setFaceAnalysisResult((prev: FaceAnalysisApiResponse | null) => {
-              if (!prev) return prev;
-              const next = {
-                ...prev,
-                totalReview: {
-                  ...prev.totalReview,
-                  constitutionSummary: secondResult.totalReview?.constitutionSummary,
-                  welstoryMenus: secondResult.totalReview?.welstoryMenus,
-                  recommendedMenu: secondResult.totalReview?.recommendedMenu,
-                },
-              };
-              updatePersonalAnalysis(uuid, {
-                faceAnalysis: {
-                  faceShape: prev.stage1?.faceAnalysis?.faceShape,
-                  forehead: prev.stage1?.faceAnalysis?.forehead,
-                  eyes: prev.stage1?.faceAnalysis?.eyes,
-                  nose: prev.stage1?.faceAnalysis?.nose,
-                  mouth: prev.stage1?.faceAnalysis?.mouth,
-                  chin: prev.stage1?.faceAnalysis?.chin,
-                  faceOverview: prev.totalReview?.faceOverview,
-                  careerFortune: prev.totalReview?.careerFortune,
-                  lifeReview: prev.totalReview?.lifeReview,
-                  meetingCompatibility: prev.totalReview?.meetingCompatibility,
-                },
-                constitutionAnalysis: {
-                  sajuInfo: prev.stage1?.sajuInfo,
-                  totalReview: next.totalReview,
-                },
-              }).catch((err) => console.error('체질/메뉴 DB 저장 실패:', err));
-              return next;
-            });
-          }).catch((err) => {
-            personalFlow.setLoadingConstitution(false);
-            console.error('2차 분석 처리 오류:', err);
-          });
-        } else {
-          setAnalysisError("얼굴 분석 데이터가 없습니다. 다시 촬영해주세요.");
-          setIsAnalyzing(false);
-          personalFlow.personalAnalyzingRef.current = false;
-        }
-      } catch (error) {
-        setAnalysisError(error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.");
-        setIsAnalyzing(false);
-        personalFlow.personalAnalyzingRef.current = false;
-      }
+      await personalFlow.startPersonalAnalysis(
+        capturedImages,
+        selectedFeatures,
+        sajuData,
+        metadata
+      );
       return;
     }
 
-    // 그룹 모드: placeholder 생성 후 analyzing 페이지로 이동, 분석 완료 후 UUID URL로 이동
+    // 그룹 모드: 공통 초기화 후 analyzing 이동
+    setAnalysisDone(false);
+    setAnalysisError(null);
+    setImages(capturedImages);
+    setFeatures(selectedFeatures);
+    setSaju(sajuData);
+    setGroupMembers(members!);
+    setUserTeamName("기운찬 도사님들의 모임");
+    setGroupAnalysisResult(null);
+    setFaceMeshMetadata(metadata ?? null);
     setIsAnalyzing(true);
     (async () => {
       if (!metadata || !metadata.groupMembers || (metadata.groupMembers as unknown[]).length < 2) {
