@@ -41,6 +41,7 @@ import {
   GroupAnalysisData,
 } from "@/shared/api/groupAnalysisApi";
 import { usePersonalAnalysisFlow } from "@/features/personal/hooks/usePersonalAnalysisFlow";
+import { useGroupAnalysisFlow } from "@/features/group/hooks/useGroupAnalysisFlow";
 
 export default function App() {
   const navigate = useNavigate();
@@ -51,8 +52,6 @@ export default function App() {
   const [images, setImages] = useState<string[]>([]);
   const [features, setFeatures] = useState<string[]>([]);
   const [saju, setSaju] = useState<SajuData | null>(null);
-  const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
-  const [userTeamName, setUserTeamName] = useState("");
   const [groupScore, setGroupScore] = useState(88);
   const [fromAnalysis, setFromAnalysis] = useState(false);
   /** 모임 결과에서 랭킹 등록 완료 여부 (돌아왔을 때 '랭킹 보기' 버튼 표시용) */
@@ -68,17 +67,6 @@ export default function App() {
   const [isPhotoBoothCapturing, setIsPhotoBoothCapturing] = useState(false);
   // faceMeshMetadata를 App에서 관리
   const [faceMeshMetadata, setFaceMeshMetadata] = useState<any>(null);
-  /** 현재 분석 중인 그룹 분석 UUID */
-  const [currentGroupUuid, setCurrentGroupUuid] = useState<string | null>(null);
-  /** 모임 궁합 API 응답 (members, overall, pairs). API 연결 후 결과 화면에서 렌더링용 */
-  const [groupAnalysisResult, setGroupAnalysisResult] = useState<{
-    success: boolean;
-    timestamp?: string;
-    members: Array<{ id?: number; name: string; sajuInfo?: unknown }>;
-    groupCombination?: string;
-    overall?: unknown;
-    pairs?: unknown[];
-  } | null>(null);
   /** 개인 결과 페이지에서 선택된 탭 (TurtleGuide 탭별 멘트용) */
   const [personalResultTab, setPersonalResultTab] = useState<string | null>(null);
   /** 개인 업로드 페이지에서 사주 정보 입력 단계 표시 여부 (TurtleGuide 멘트용) */
@@ -105,6 +93,9 @@ export default function App() {
     setShowAnalysisCompleteToast,
     pathnameRef,
   });
+
+  /** 모임 궁합 분석 플로우 전용 상태·ref */
+  const groupFlow = useGroupAnalysisFlow();
 
   // 결과 페이지 벗어나면 탭 초기화
   useEffect(() => {
@@ -190,9 +181,9 @@ export default function App() {
     setImages(capturedImages);
     setFeatures(selectedFeatures);
     setSaju(sajuData);
-    setGroupMembers(members!);
-    setUserTeamName("기운찬 도사님들의 모임");
-    setGroupAnalysisResult(null);
+    groupFlow.setGroupMembers(members!);
+    groupFlow.setUserTeamName("기운찬 도사님들의 모임");
+    groupFlow.setGroupAnalysisResult(null);
     setFaceMeshMetadata(metadata ?? null);
     setIsAnalyzing(true);
     (async () => {
@@ -205,7 +196,7 @@ export default function App() {
       try {
         // 1. placeholder 생성하여 UUID 획득
         const uuid = await createGroupAnalysisPlaceholder();
-        setCurrentGroupUuid(uuid);
+        groupFlow.setCurrentGroupUuid(uuid);
         
         // 2. /analyzing 페이지로 이동 (분석중)
         navigate(ROUTES.ANALYZING);
@@ -227,7 +218,7 @@ export default function App() {
           console.log('📥 pairs 응답 수신:', pairsResult);
           if (pairsResult.success && "pairs" in pairsResult && Array.isArray(pairsResult.pairs)) {
             pairsResultRef.current = pairsResult.pairs;
-            setGroupAnalysisResult((prev) =>
+            groupFlow.setGroupAnalysisResult((prev) =>
               prev
                 ? { ...prev, pairs: pairsResult.pairs }
                 : {
@@ -262,7 +253,7 @@ export default function App() {
           pairs: pairsResultRef.current ?? undefined,
         };
         
-        setGroupAnalysisResult(finalGroupResult);
+        groupFlow.setGroupAnalysisResult(finalGroupResult);
         
         // 먼저 UI 이동 처리 (pairs 기다리지 않음)
         setAnalysisDone(true);
@@ -278,7 +269,7 @@ export default function App() {
         // 3. 분석 완료 - DB에 결과 업데이트 
         // overall 먼저 저장 (pairs 없이)
         const apiMembers = (finalGroupResult.overall as any)?.members || finalGroupResult.members || [];
-        const mergedMembers = groupMembers.map((gm, idx) => {
+        const mergedMembers = groupFlow.groupMembers.map((gm, idx) => {
           const apiMember = apiMembers[idx] || {};
           return {
             id: gm.id || idx + 1,
@@ -299,7 +290,7 @@ export default function App() {
         try {
           const initialSaveData: GroupAnalysisData = {
             teamName: (finalGroupResult.overall as any)?.personality?.title || '모임 궁합 분석',
-            memberCount: groupMembers.length,
+            memberCount: groupFlow.groupMembers.length,
             score: (finalGroupResult.overall as any)?.compatibility?.score,
             members: mergedMembers,
             overallAnalysis: finalGroupResult.overall as any,
@@ -322,7 +313,7 @@ export default function App() {
           try {
             const saveDataWithPairs: GroupAnalysisData = {
               teamName: (finalGroupResult.overall as any)?.personality?.title || '모임 궁합 분석',
-              memberCount: groupMembers.length,
+              memberCount: groupFlow.groupMembers.length,
               score: (finalGroupResult.overall as any)?.compatibility?.score,
               members: mergedMembers,
               overallAnalysis: finalGroupResult.overall as any,
@@ -353,7 +344,7 @@ export default function App() {
 
   const handleViewRanking = (score?: number, _name?: string) => {
     if (score !== undefined) setGroupScore(score);
-    setUserTeamName(""); // 랭킹 등록 시 팀명은 빈 칸으로 (분석 결과 문구 안 불러옴)
+    groupFlow.setUserTeamName(""); // 랭킹 등록 시 팀명은 빈 칸으로 (분석 결과 문구 안 불러옴)
     setFromAnalysis(true);
     navigate(ROUTES.RANKING);
   };
@@ -368,8 +359,8 @@ export default function App() {
     setImages([]);
     setFeatures([]);
     setSaju(null);
-    setGroupMembers([]);
-    setGroupAnalysisResult(null);
+    groupFlow.setGroupMembers([]);
+    groupFlow.setGroupAnalysisResult(null);
     setAnalysisDone(false);
     setHasRegisteredRanking(false);
     navigate(ROUTES.HOME);
@@ -501,8 +492,8 @@ export default function App() {
               <ResultPage
                 pathname={pathname}
                 groupProps={{
-                  groupMembers,
-                  groupAnalysisResult,
+                  groupMembers: groupFlow.groupMembers,
+                  groupAnalysisResult: groupFlow.groupAnalysisResult,
                   isAnalyzing,
                   onViewRanking: handleViewRanking,
                   onViewRankingViewOnly: handleViewRankingViewOnly,
@@ -510,7 +501,7 @@ export default function App() {
                   onTabChange: setGroupResultTab,
                   onNavigateToPhotoBooth: () =>
                     navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "group" } }),
-                  analysisUuid: currentGroupUuid,
+                  analysisUuid: groupFlow.currentGroupUuid,
                 }}
                 personalProps={{
                   images,
@@ -535,9 +526,9 @@ export default function App() {
               <RankingPage
                 onBack={() => navigate(ROUTES.GROUP_RESULT)}
                 userScore={groupScore}
-                initialTeamName={userTeamName}
+                initialTeamName={groupFlow.userTeamName}
                 fromAnalysis={fromAnalysis}
-                memberNames={groupMembers.map((m) => m.name).filter(Boolean)}
+                memberNames={groupFlow.groupMembers.map((m) => m.name).filter(Boolean)}
                 onRankingRegistered={() => setHasRegisteredRanking(true)}
               />
             )}
@@ -581,21 +572,21 @@ export default function App() {
             {isGroupSharePath(pathname) && (
               <SharedGroupResultPage
                 pathname={pathname}
-                currentGroupUuid={currentGroupUuid}
+                currentGroupUuid={groupFlow.currentGroupUuid}
                 isAnalyzing={isAnalyzing}
                 analysisError={analysisError}
                 analysisDone={analysisDone}
-                groupAnalysisResult={groupAnalysisResult}
+                groupAnalysisResult={groupFlow.groupAnalysisResult}
                 onRetryAnalyzing={() => {
                   setAnalysisError(null);
-                  setCurrentGroupUuid(null);
+                  groupFlow.setCurrentGroupUuid(null);
                   navigate(getUploadPath("group"));
                 }}
                 groupSectionProps={
-                  analysisDone && groupAnalysisResult
+                  analysisDone && groupFlow.groupAnalysisResult
                     ? {
-                        groupMembers,
-                        groupAnalysisResult,
+                        groupMembers: groupFlow.groupMembers,
+                        groupAnalysisResult: groupFlow.groupAnalysisResult,
                         isAnalyzing: false,
                         onViewRanking: handleViewRanking,
                         onViewRankingViewOnly: handleViewRankingViewOnly,
@@ -603,7 +594,7 @@ export default function App() {
                         onTabChange: setGroupResultTab,
                         onNavigateToPhotoBooth: () =>
                           navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "group" } }),
-                        analysisUuid: currentGroupUuid,
+                        analysisUuid: groupFlow.currentGroupUuid,
                       }
                     : null
                 }
