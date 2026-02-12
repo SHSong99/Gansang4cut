@@ -53,6 +53,7 @@ import {
   updateGroupAnalysis,
   GroupAnalysisData,
 } from "@/shared/api/groupAnalysisApi";
+import { usePersonalAnalysisFlow } from "@/features/personal/hooks/usePersonalAnalysisFlow";
 
 export default function App() {
   const navigate = useNavigate();
@@ -73,20 +74,13 @@ export default function App() {
   const [frameImageState, setFrameImageState] = useState<string | null>(null);
   const [fromPhotoBoothState, setFromPhotoBoothState] = useState(false);
   
-  // API 응답 상태 관리
-  const [faceAnalysisResult, setFaceAnalysisResult] = useState<FaceAnalysisApiResponse | null>(null);
+  // API 응답 상태 관리 (isAnalyzing, analysisError는 개인/그룹 공유)
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  /** first-remaining(인생회고·방향성·만남) 로딩 중 */
-  const [loadingRemaining, setLoadingRemaining] = useState(false);
-  /** second(체질·웰스토리) 로딩 중 */
-  const [loadingConstitution, setLoadingConstitution] = useState(false);
   const [showAnalysisCompleteToast, setShowAnalysisCompleteToast] = useState(false);
   const [isPhotoBoothCapturing, setIsPhotoBoothCapturing] = useState(false);
   // faceMeshMetadata를 App에서 관리
   const [faceMeshMetadata, setFaceMeshMetadata] = useState<any>(null);
-  /** 현재 분석 중인 개인 분석 UUID */
-  const [currentPersonalUuid, setCurrentPersonalUuid] = useState<string | null>(null);
   /** 현재 분석 중인 그룹 분석 UUID */
   const [currentGroupUuid, setCurrentGroupUuid] = useState<string | null>(null);
   /** 모임 궁합 API 응답 (members, overall, pairs). API 연결 후 결과 화면에서 렌더링용 */
@@ -111,10 +105,9 @@ export default function App() {
   /** 모임 결과 페이지에서 선택된 탭 (TurtleGuide 멘트용: overall | pairs) */
   const [groupResultTab, setGroupResultTab] = useState<"overall" | "pairs" | null>(null);
   const pathnameRef = useRef(location.pathname);
-  /** 개인 관상 분석 중복 실행 방지 (한 번에 12개 LLM 생성 방지) */
-  const personalAnalyzingRef = useRef(false);
-  /** 1차 DB 저장 Promise — 링크 공유 시 "저장 완료" 될 때까지 기다리기 위해 보관 */
-  const firstSavePromiseRef = useRef<Promise<void> | null>(null);
+
+  /** 개인 관상 분석 플로우 전용 상태·ref */
+  const personalFlow = usePersonalAnalysisFlow({ setIsAnalyzing, setAnalysisError });
 
   // 결과 페이지 벗어나면 탭 초기화
   useEffect(() => {
@@ -186,13 +179,13 @@ export default function App() {
 
     // 개인 모드: 중복 실행 방지 (한 번에 12개 LLM 생성되지 않도록)
     if (!isGroupFlow) {
-      if (personalAnalyzingRef.current) return;
-      personalAnalyzingRef.current = true;
+      if (personalFlow.personalAnalyzingRef.current) return;
+      personalFlow.personalAnalyzingRef.current = true;
     }
 
     setAnalysisDone(false);
     setAnalysisError(null);
-    setFaceAnalysisResult(null);
+    personalFlow.setFaceAnalysisResult(null);
     setImages(capturedImages);
     setFeatures(selectedFeatures);
     setSaju(sajuData);
@@ -214,7 +207,7 @@ export default function App() {
       try {
         // 1. placeholder 생성하여 UUID 획득
         const uuid = await createPersonalAnalysisPlaceholder();
-        setCurrentPersonalUuid(uuid);
+        personalFlow.setCurrentPersonalUuid(uuid);
         
         // 2. /analyzing 페이지로 이동 (분석중)
         navigate(ROUTES.ANALYZING);
@@ -238,8 +231,8 @@ export default function App() {
           };
 
           // ★ 3개 API 동시 호출 — first-initial(총평)만 await 후 즉시 결과 페이지, 나머지는 백그라운드 병합
-          setLoadingRemaining(true);
-          setLoadingConstitution(true);
+          personalFlow.setLoadingRemaining(true);
+          personalFlow.setLoadingConstitution(true);
 
           const firstInitialPromise = analyzeFaceFirstInitial(requestData);
           const firstRemainingPromise = analyzeFaceFirstRemaining(requestData);
@@ -249,17 +242,17 @@ export default function App() {
           const initialResult = await firstInitialPromise;
           if (initialResult.error) {
             setAnalysisError(initialResult.error);
-            setLoadingRemaining(false);
-            setLoadingConstitution(false);
+            personalFlow.setLoadingRemaining(false);
+            personalFlow.setLoadingConstitution(false);
             setIsAnalyzing(false);
-            personalAnalyzingRef.current = false;
+            personalFlow.personalAnalyzingRef.current = false;
             return;
           }
 
           const initialTotalReview: TotalReview = {
             faceOverview: initialResult.totalReview?.faceOverview,
           };
-          setFaceAnalysisResult({
+          personalFlow.setFaceAnalysisResult({
             stage1: initialResult.stage1,
             totalReview: initialTotalReview,
           });
@@ -287,12 +280,12 @@ export default function App() {
           const firstSavePromise = updatePersonalAnalysis(uuid, saveData).catch((saveError) => {
             console.error('1차(총평) 분석 결과 DB 저장 실패:', saveError);
           });
-          firstSavePromiseRef.current = firstSavePromise;
+          personalFlow.firstSavePromiseRef.current = firstSavePromise;
 
           // 총평만 도착했으므로 즉시 결과 페이지로 이동 (DB 저장 완료를 기다리지 않음)
           setAnalysisDone(true);
           setIsAnalyzing(false);
-          personalAnalyzingRef.current = false;
+          personalFlow.personalAnalyzingRef.current = false;
           if (isPhotoBoothPath(pathnameRef.current)) {
             setShowAnalysisCompleteToast(true);
           } else {
@@ -301,12 +294,12 @@ export default function App() {
 
           // --- first-remaining: 인생회고·방향성·만남 백그라운드 병합 ---
           firstRemainingPromise.then(async (remainingResult) => {
-            setLoadingRemaining(false);
+            personalFlow.setLoadingRemaining(false);
             if (!remainingResult.success) {
               console.warn('나머지 관상(first-remaining) 분석 실패:', remainingResult.error);
               return;
             }
-            setFaceAnalysisResult((prev: FaceAnalysisApiResponse | null) => {
+            personalFlow.setFaceAnalysisResult((prev: FaceAnalysisApiResponse | null) => {
               if (!prev) return prev;
               const next = {
                 ...prev,
@@ -338,18 +331,18 @@ export default function App() {
               return next;
             });
           }).catch((err) => {
-            setLoadingRemaining(false);
+            personalFlow.setLoadingRemaining(false);
             console.error('나머지 관상 처리 오류:', err);
           });
 
           // --- second: 체질 + 웰스토리 백그라운드 병합 ---
           secondPromise.then(async (secondResult) => {
-            setLoadingConstitution(false);
+            personalFlow.setLoadingConstitution(false);
             if (!secondResult.success) {
               console.warn('2차(체질/메뉴) 분석 실패:', secondResult.error);
               return;
             }
-            setFaceAnalysisResult((prev: FaceAnalysisApiResponse | null) => {
+            personalFlow.setFaceAnalysisResult((prev: FaceAnalysisApiResponse | null) => {
               if (!prev) return prev;
               const next = {
                 ...prev,
@@ -381,18 +374,18 @@ export default function App() {
               return next;
             });
           }).catch((err) => {
-            setLoadingConstitution(false);
+            personalFlow.setLoadingConstitution(false);
             console.error('2차 분석 처리 오류:', err);
           });
         } else {
           setAnalysisError("얼굴 분석 데이터가 없습니다. 다시 촬영해주세요.");
           setIsAnalyzing(false);
-          personalAnalyzingRef.current = false;
+          personalFlow.personalAnalyzingRef.current = false;
         }
       } catch (error) {
         setAnalysisError(error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.");
         setIsAnalyzing(false);
-        personalAnalyzingRef.current = false;
+        personalFlow.personalAnalyzingRef.current = false;
       }
       return;
     }
@@ -724,13 +717,13 @@ export default function App() {
                     navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode } }),
                   frameImage: frameImageState || location.state?.frameImage,
                   fromPhotoBooth: fromPhotoBoothState || location.state?.fromPhotoBooth,
-                  faceAnalysisResult: faceAnalysisResult?.stage1,
-                  totalReview: faceAnalysisResult?.totalReview,
+                  faceAnalysisResult: personalFlow.faceAnalysisResult?.stage1,
+                  totalReview: personalFlow.faceAnalysisResult?.totalReview,
                   isLoading: isAnalyzing,
-                  loadingRemaining,
-                  loadingConstitution,
-                  analysisUuid: currentPersonalUuid,
-                  ensureSavedForShare: () => firstSavePromiseRef.current ?? Promise.resolve(),
+                  loadingRemaining: personalFlow.loadingRemaining,
+                  loadingConstitution: personalFlow.loadingConstitution,
+                  analysisUuid: personalFlow.currentPersonalUuid,
+                  ensureSavedForShare: () => personalFlow.firstSavePromiseRef.current ?? Promise.resolve(),
                 }}
               />
             )}
@@ -749,18 +742,18 @@ export default function App() {
             {isPersonalSharePath(pathname) && (
               <SharedPersonalResultPage
                 pathname={pathname}
-                currentPersonalUuid={currentPersonalUuid}
+                currentPersonalUuid={personalFlow.currentPersonalUuid}
                 isAnalyzing={isAnalyzing}
                 analysisError={analysisError}
                 analysisDone={analysisDone}
-                faceAnalysisResult={faceAnalysisResult}
+                faceAnalysisResult={personalFlow.faceAnalysisResult}
                 onRetryAnalyzing={() => {
                   setAnalysisError(null);
-                  setCurrentPersonalUuid(null);
+                  personalFlow.setCurrentPersonalUuid(null);
                   navigate(getUploadPath("personal"));
                 }}
                 analysisSectionProps={
-                  analysisDone && faceAnalysisResult
+                  analysisDone && personalFlow.faceAnalysisResult
                     ? {
                         images,
                         onRestart: handleRestart,
@@ -769,13 +762,13 @@ export default function App() {
                           navigate(ROUTES.PHOTO_BOOTH, { state: { from: "result", mode: "personal" } }),
                         frameImage: frameImageState || location.state?.frameImage,
                         fromPhotoBooth: fromPhotoBoothState || location.state?.fromPhotoBooth,
-                        faceAnalysisResult: faceAnalysisResult?.stage1,
-                        totalReview: faceAnalysisResult?.totalReview,
+                        faceAnalysisResult: personalFlow.faceAnalysisResult?.stage1,
+                        totalReview: personalFlow.faceAnalysisResult?.totalReview,
                         isLoading: false,
-                        loadingRemaining,
-                        loadingConstitution,
-                        analysisUuid: currentPersonalUuid,
-                        ensureSavedForShare: () => firstSavePromiseRef.current ?? Promise.resolve(),
+                        loadingRemaining: personalFlow.loadingRemaining,
+                        loadingConstitution: personalFlow.loadingConstitution,
+                        analysisUuid: personalFlow.currentPersonalUuid,
+                        ensureSavedForShare: () => personalFlow.firstSavePromiseRef.current ?? Promise.resolve(),
                       }
                     : null
                 }
