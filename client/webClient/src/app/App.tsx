@@ -3,7 +3,7 @@ import "../styles/fonts.css";
 import "../styles/theme.css";
 import { useNavigate, useLocation, useSearchParams, Routes, Route } from "react-router-dom";
 import { Layout } from "./layout/Layout";
-import { LandingSection } from "@/features/landing/components/LandingSection";
+import { HomePage } from "./pages/HomePage";
 import { UploadSection } from "@/features/upload/components/UploadSection";
 import { AnalyzingSection } from "@/features/upload/components/AnalyzingSection";
 import { AnalysisSection } from "@/features/personal/AnalysisSection";
@@ -36,7 +36,6 @@ import {
   isGroupSharePath,
 } from "@/shared/config/routes";
 import { 
-  analyzeFace, 
   analyzeFaceFirstInitial,
   analyzeFaceFirstRemaining,
   analyzeFaceSecond,
@@ -673,16 +672,7 @@ export default function App() {
         >
           <AnimatePresence mode="wait">
             {pathname === ROUTES.HOME && (
-              <motion.div
-                key="intro"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.4 }}
-                className="w-full h-full"
-              >
-                <LandingSection onStart={handleStart} />
-              </motion.div>
+              <HomePage onStart={handleStart} />
             )}
 
             {(pathname === ROUTES.PERSONAL_UPLOAD || pathname === ROUTES.GROUP_UPLOAD || pathname === ROUTES.GROUP_UPLOAD_MEMBERS) && (
