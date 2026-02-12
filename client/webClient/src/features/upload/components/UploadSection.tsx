@@ -48,7 +48,7 @@ import { API_ENDPOINTS } from "@/shared/api/config";
 import profileImage from "@/assets/profile.png";
 import selfieImage from "@/assets/selfie.png";
 
-interface UploadSectionProps {
+export interface UploadSectionProps {
   mode: AnalyzeMode;
   pathname?: string;
   onAnalyze: (

@@ -4,7 +4,7 @@ import "../styles/theme.css";
 import { useNavigate, useLocation, useSearchParams, Routes, Route } from "react-router-dom";
 import { Layout } from "./layout/Layout";
 import { HomePage } from "./pages/HomePage";
-import { UploadSection } from "@/features/upload/components/UploadSection";
+import { UploadPage } from "./pages/UploadPage";
 import { AnalyzingSection } from "@/features/upload/components/AnalyzingSection";
 import { AnalysisSection } from "@/features/personal/AnalysisSection";
 import { SharedAnalysisSection } from "@/features/personal/SharedAnalysisSection";
@@ -676,27 +676,18 @@ export default function App() {
             )}
 
             {(pathname === ROUTES.PERSONAL_UPLOAD || pathname === ROUTES.GROUP_UPLOAD || pathname === ROUTES.GROUP_UPLOAD_MEMBERS) && (
-              <motion.div
-                key="upload"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.4 }}
-                className="w-full h-full"
-              >
-                <UploadSection
-                  mode={mode}
-                  pathname={pathname}
-                  onAnalyze={handleAnalyze}
-                  isPersonalAnalyzing={isAnalyzing}
-                  onNavigateToMembers={(state) => navigate(ROUTES.GROUP_UPLOAD_MEMBERS, { state: state ?? {} })}
-                  onNavigateToUpload={() => navigate(ROUTES.GROUP_UPLOAD)}
-                  onSajuInputVisible={setPersonalUploadSajuStep}
-                  onPersonalConfirmStepVisible={setPersonalUploadConfirmStep}
-                  onPersonalCameraVisible={setPersonalUploadCameraVisible}
-                  onGroupCameraVisible={setGroupUploadCameraVisible}
-                />
-              </motion.div>
+              <UploadPage
+                mode={mode}
+                pathname={pathname}
+                onAnalyze={handleAnalyze}
+                isPersonalAnalyzing={isAnalyzing}
+                onNavigateToMembers={(state) => navigate(ROUTES.GROUP_UPLOAD_MEMBERS, { state: state ?? {} })}
+                onNavigateToUpload={() => navigate(ROUTES.GROUP_UPLOAD)}
+                onSajuInputVisible={setPersonalUploadSajuStep}
+                onPersonalConfirmStepVisible={setPersonalUploadConfirmStep}
+                onPersonalCameraVisible={setPersonalUploadCameraVisible}
+                onGroupCameraVisible={setGroupUploadCameraVisible}
+              />
             )}
 
             {pathname === ROUTES.ANALYZING && (
