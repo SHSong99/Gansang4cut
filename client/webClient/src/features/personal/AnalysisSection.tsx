@@ -72,24 +72,17 @@ export const AnalysisSection: React.FC<AnalysisSectionProps> = ({
         onTabChange?.(currentTab);
     }, [currentTab, onTabChange]);
 
-    // API 결과가 있으면 변환하여 사용
-    const featuresData = React.useMemo(() => {
-        if (faceAnalysisResult?.faceAnalysis && faceAnalysisResult?.meta) {
-            return transformToFaceAnalysisFeatures(
+    // API 결과가 있으면 변환하여 사용 (렌더 시점 계산)
+    const featuresData =
+        faceAnalysisResult?.faceAnalysis && faceAnalysisResult?.meta
+            ? transformToFaceAnalysisFeatures(
                 faceAnalysisResult.faceAnalysis,
                 faceAnalysisResult.meta
-            );
-        }
-        return null;
-    }, [faceAnalysisResult]);
+            )
+            : null;
 
-    // totalReview 데이터
-    const totalReviewData = React.useMemo(() => {
-        if (totalReviewProp) {
-            return totalReviewProp;
-        }
-        return undefined; // FaceAnalysis 컴포넌트에서 기본값 사용
-    }, [totalReviewProp]);
+    // totalReview — 있으면 그대로, 없으면 undefined (FaceAnalysis에서 기본값 사용)
+    const totalReviewData = totalReviewProp ?? undefined;
 
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isDownloading, setIsDownloading] = useState(false);

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ActionButton } from "@/shared/ui/core/ActionButton";
 import { Trophy, Users, UserCheck, AlertTriangle, Sparkles, Award, MessageSquare, ShieldCheck, Calendar, ScrollText, MousePointerClick, Share2, Download, Loader2, Images } from "lucide-react";
@@ -269,20 +269,18 @@ export const GroupResult: React.FC<GroupResultProps> = ({
         });
     };
     
-    // API 응답이 있으면 overall 사용, 없으면 null (결과 없음 화면 표시)
-    const dataSource = useMemo(() => {
-        const o = groupAnalysisResult?.overall;
-        if (o?.personality && o?.compatibility && o?.teamwork && o?.maintenance && o?.members) {
-            return {
+    // API 응답이 있으면 overall 사용, 없으면 null (위→아래로 계산)
+    const o = groupAnalysisResult?.overall;
+    const dataSource =
+        o?.personality && o?.compatibility && o?.teamwork && o?.maintenance && o?.members
+            ? {
                 personality: o.personality,
                 compatibility: o.compatibility,
                 teamwork: o.teamwork,
                 maintenance: o.maintenance,
                 membersFromApi: o.members,
-            };
-        }
-        return null;
-    }, [groupAnalysisResult]);
+            }
+            : null;
 
     const handleRegisterRanking = () => {
         if (dataSource && onViewRanking) {
@@ -299,28 +297,33 @@ export const GroupResult: React.FC<GroupResultProps> = ({
         }
     };
 
+    // 1대1 궁합: API pairs만 사용 (없으면 빈 배열)
+    const apiPairs = groupAnalysisResult?.pairs;
+    const mappedPairs =
+        apiPairs && Array.isArray(apiPairs) && apiPairs.length > 0 ? apiPairs : [];
+
     // 실제 멤버 데이터와 역할 데이터 매핑 (API overall.members와 이름 기반 매칭)
-    const membersWithRoles = useMemo(() => {
-        if (!dataSource?.membersFromApi?.length) return [];
-        if (groupMembers.length === 0) {
-            return dataSource.membersFromApi.map((m, idx) => ({
-                id: (m as { id?: number }).id ?? idx + 1,
-                name: m.name,
-                birthDate: (m as { birthDate?: string }).birthDate ?? "",
-                birthTime: "",
-                gender: (m as { gender?: string }).gender ?? "male",
-                avatar: undefined,
-                role: m.role,
-                keywords: m.keywords ?? [],
-                description: m.description ?? "",
-                strengths: m.strengths ?? [],
-                warnings: m.warnings ?? [],
-            }));
-        }
-        // 이름 기반 매칭으로 순서 불일치 방지
-        return groupMembers.map((member) => {
+    let membersWithRoles: Array<GroupMember & { role?: string; keywords?: string[]; description?: string; strengths?: string[]; warnings?: string[] }>;
+    if (!dataSource?.membersFromApi?.length) {
+        membersWithRoles = [];
+    } else if (groupMembers.length === 0) {
+        membersWithRoles = dataSource.membersFromApi.map((m, idx) => ({
+            id: (m as { id?: number }).id ?? idx + 1,
+            name: m.name,
+            birthDate: (m as { birthDate?: string }).birthDate ?? "",
+            birthTime: "",
+            gender: (m as { gender?: string }).gender ?? "male",
+            avatar: undefined,
+            role: m.role,
+            keywords: m.keywords ?? [],
+            description: m.description ?? "",
+            strengths: m.strengths ?? [],
+            warnings: m.warnings ?? [],
+        })) as typeof membersWithRoles;
+    } else {
+        membersWithRoles = groupMembers.map((member) => {
             const apiMember = dataSource.membersFromApi.find(api => api.name === member.name);
-            const roleData = apiMember ?? dataSource.membersFromApi[0]; // fallback
+            const roleData = apiMember ?? dataSource.membersFromApi[0];
             return {
                 ...member,
                 role: roleData.role,
@@ -330,55 +333,41 @@ export const GroupResult: React.FC<GroupResultProps> = ({
                 warnings: roleData.warnings ?? [],
             };
         });
-    }, [groupMembers, dataSource]);
-
-    // 1대1 궁합: API pairs만 사용 (없으면 빈 배열)
-    const mappedPairs = useMemo(() => {
-        const apiPairs = groupAnalysisResult?.pairs;
-        if (apiPairs && Array.isArray(apiPairs) && apiPairs.length > 0) return apiPairs;
-        return [];
-    }, [groupAnalysisResult?.pairs]);
+    }
 
     // 베스트/워스트 TOP3: 2명(1쌍)·3명(3쌍)은 50점 기준, 4명 이상은 점수 등수대로
     const THRESHOLD = 50;
-    const bestPairs = useMemo(() => {
-        if (mappedPairs.length <= 3) {
-            return mappedPairs.filter(p => (p.score ?? 0) >= THRESHOLD).slice(0, 3);
-        }
-        return [...mappedPairs].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 3);
-    }, [mappedPairs]);
-    const worstPairs = useMemo(() => {
-        if (mappedPairs.length <= 3) {
-            return mappedPairs.filter(p => (p.score ?? 0) < THRESHOLD).slice(0, 3);
-        }
-        return [...mappedPairs].sort((a, b) => (a.score ?? 0) - (b.score ?? 0)).slice(0, 3);
-    }, [mappedPairs]);
+    const bestPairs =
+        mappedPairs.length <= 3
+            ? mappedPairs.filter(p => (p.score ?? 0) >= THRESHOLD).slice(0, 3)
+            : [...mappedPairs].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 3);
+    const worstPairs =
+        mappedPairs.length <= 3
+            ? mappedPairs.filter(p => (p.score ?? 0) < THRESHOLD).slice(0, 3)
+            : [...mappedPairs].sort((a, b) => (a.score ?? 0) - (b.score ?? 0)).slice(0, 3);
 
-    // 관계맵용: 멤버 수에 맞춰 누락된 1:1 쌍 보강 (7명이면 선택 시 6명 모두 표시)
-    const completePairs = useMemo((): RelationPairForDetail[] => {
-        const names = membersWithRoles.map((m) => m.name);
-        const pairKey = (a: string, b: string) => [a, b].sort().join("\0");
-        const existingKeys = new Set(mappedPairs.map((p) => pairKey(p.member1, p.member2)));
-        const result: RelationPairForDetail[] = [...mappedPairs];
-        for (let i = 0; i < names.length; i++) {
-            for (let j = i + 1; j < names.length; j++) {
-                const key = pairKey(names[i], names[j]);
-                if (!existingKeys.has(key)) {
-                    result.push({
-                        member1: names[i],
-                        member2: names[j],
-                        rank: 0,
-                        score: 65,
-                        type: "normal",
-                        reason: "추가 분석 데이터가 확보되면 궁합이 표시됩니다.",
-                        summary: "보통 수준",
-                    });
-                    existingKeys.add(key);
-                }
+    // 관계맵용: 멤버 수에 맞춰 누락된 1:1 쌍 보강
+    const names = membersWithRoles.map((m) => m.name);
+    const pairKey = (a: string, b: string) => [a, b].sort().join("\0");
+    const existingKeys = new Set(mappedPairs.map((p) => pairKey(p.member1, p.member2)));
+    const completePairs: RelationPairForDetail[] = [...mappedPairs];
+    for (let i = 0; i < names.length; i++) {
+        for (let j = i + 1; j < names.length; j++) {
+            const key = pairKey(names[i], names[j]);
+            if (!existingKeys.has(key)) {
+                completePairs.push({
+                    member1: names[i],
+                    member2: names[j],
+                    rank: 0,
+                    score: 65,
+                    type: "normal",
+                    reason: "추가 분석 데이터가 확보되면 궁합이 표시됩니다.",
+                    summary: "보통 수준",
+                });
+                existingKeys.add(key);
             }
         }
-        return result;
-    }, [mappedPairs, membersWithRoles]);
+    }
 
     // 관계 등급 매핑 함수 (점수 기반)
     const getRelationshipLevel = (score: number): { level: "best" | "good" | "normal" | "caution" | "worst", icon: string, color: string, strokeWidth: number, description: string } => {
@@ -389,39 +378,33 @@ export const GroupResult: React.FC<GroupResultProps> = ({
         return { level: "worst", icon: "❌", color: "#1F2937", strokeWidth: 3, description: "최악" };
     };
     
-    // 선택된 멤버의 관계 데이터 (completePairs 사용 → 멤버 N명일 때 상대 N-1명 모두 표시)
-    const selectedMemberRelations = useMemo(() => {
-        if (!selectedMemberForRelation) return [];
-        return completePairs
+    // 선택된 멤버의 관계 데이터 (멤버 N명일 때 상대 N-1명 모두 표시)
+    const selectedMemberRelations = !selectedMemberForRelation
+        ? []
+        : completePairs
             .filter(pair => pair.member1 === selectedMemberForRelation || pair.member2 === selectedMemberForRelation)
             .map(pair => {
                 const otherMember = pair.member1 === selectedMemberForRelation ? pair.member2 : pair.member1;
-                const relationLevel = getRelationshipLevel(pair.score);
                 return {
                     ...pair,
                     otherMember,
-                    relationLevel
+                    relationLevel: getRelationshipLevel(pair.score),
                 };
             });
-    }, [selectedMemberForRelation, completePairs]);
 
     // 관계맵 뷰용: relationLevel을 Lucide용으로 변환
-    const relationsForMapView = useMemo((): RelationWithLevel[] => {
-        return selectedMemberRelations.map((r) => ({
-            ...r,
-            relationLevel: getRelationLevel(r.score),
-        }));
-    }, [selectedMemberRelations]);
+    const relationsForMapView: RelationWithLevel[] = selectedMemberRelations.map((r) => ({
+        ...r,
+        relationLevel: getRelationLevel(r.score),
+    }));
 
     // 관계맵 사이드바/맵용 멤버 리스트
-    const relationMapMembers = useMemo((): RelationMapMember[] => {
-        return membersWithRoles.map((m) => ({
-            id: m.id,
-            name: m.name,
-            role: m.role,
-            avatar: m.avatar,
-        }));
-    }, [membersWithRoles]);
+    const relationMapMembers: RelationMapMember[] = membersWithRoles.map((m) => ({
+        id: m.id,
+        name: m.name,
+        role: m.role,
+        avatar: m.avatar,
+    }));
 
     // 훅 규칙: 모든 훅 호출 후에만 early return (로딩/결과 없음)
     if (!hasOverall && isAnalyzing) {
