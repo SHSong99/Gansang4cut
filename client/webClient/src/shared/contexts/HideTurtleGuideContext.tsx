@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState } from "react";
 
 interface HideTurtleGuideContextValue {
   hideTurtleGuide: boolean;
@@ -9,9 +9,8 @@ const HideTurtleGuideContext = createContext<HideTurtleGuideContextValue | null>
 
 export function HideTurtleGuideProvider({ children }: { children: React.ReactNode }) {
   const [hideTurtleGuide, setHideTurtleGuide] = useState(false);
-  const setter = useCallback((hide: boolean) => setHideTurtleGuide(hide), []);
   return (
-    <HideTurtleGuideContext.Provider value={{ hideTurtleGuide, setHideTurtleGuide: setter }}>
+    <HideTurtleGuideContext.Provider value={{ hideTurtleGuide, setHideTurtleGuide }}>
       {children}
     </HideTurtleGuideContext.Provider>
   );

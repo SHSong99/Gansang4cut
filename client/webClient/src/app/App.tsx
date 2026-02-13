@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import "../styles/fonts.css";
 import "../styles/theme.css";
-import { useNavigate, useLocation, useSearchParams, Routes, Route } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Layout } from "./layout/Layout";
 import { AppHeader } from "./layout/AppHeader";
 import { HomePage } from "./pages/HomePage";
@@ -15,7 +15,6 @@ import { PhotoBoothPage } from "./pages/PhotoBoothPage";
 import { TurtleGuide } from "@/shared/components/TurtleGuide";
 import { HideTurtleGuideProvider, useHideTurtleGuide } from "@/shared/contexts/HideTurtleGuideContext";
 import { Toast } from "@/shared/components/Toast";
-import { ActionButton } from "@/shared/ui/core/ActionButton";
 import { AnimatePresence } from "motion/react";
 import {
   AnalyzeMode,
@@ -39,9 +38,7 @@ import { useGroupAnalysisFlow } from "@/features/group/hooks/useGroupAnalysisFlo
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
 
-  const [mode, setMode] = useState<AnalyzeMode>("personal");
   const [images, setImages] = useState<string[]>([]);
   const [features, setFeatures] = useState<string[]>([]);
   const [saju, setSaju] = useState<SajuData | null>(null);
@@ -64,8 +61,6 @@ export default function App() {
   const [personalResultTab, setPersonalResultTab] = useState<string | null>(null);
   /** 개인 업로드 페이지에서 사주 정보 입력 단계 표시 여부 (TurtleGuide 멘트용) */
   const [personalUploadSajuStep, setPersonalUploadSajuStep] = useState(false);
-  /** 개인 업로드 페이지에서 사진 확인 단계(촬영 후·사주 입력 전) 표시 여부 (TurtleGuide 멘트용) */
-  const [personalUploadConfirmStep, setPersonalUploadConfirmStep] = useState(false);
   /** 개인 업로드 페이지에서 카메라 촬영 뷰 표시 여부 (TurtleGuide: 촬영할 때만 삼라만상 멘트) */
   const [personalUploadCameraVisible, setPersonalUploadCameraVisible] = useState(false);
   /** 모임 업로드 페이지에서 실시간 촬영 뷰 표시 여부 (TurtleGuide: 최대 7명 안내) */
@@ -100,62 +95,27 @@ export default function App() {
     pathnameRef,
   });
 
-  // 결과 페이지 벗어나면 탭 초기화
+  // pathname 바뀔 때: ref 갱신, 스크롤, 탭/플래그 리셋
   useEffect(() => {
-    if (location.pathname !== ROUTES.PERSONAL_RESULT) setPersonalResultTab(null);
-  }, [location.pathname]);
-
-  // 개인 업로드 페이지 벗어나면 사주/확인/카메라 플래그 초기화
-  useEffect(() => {
-    if (location.pathname !== ROUTES.PERSONAL_UPLOAD) {
+    const p = location.pathname;
+    pathnameRef.current = p;
+    window.scrollTo(0, 0);
+    if (p !== ROUTES.PERSONAL_RESULT) setPersonalResultTab(null);
+    if (p !== ROUTES.GROUP_RESULT) setGroupResultTab(null);
+    if (p !== ROUTES.PERSONAL_UPLOAD) {
       setPersonalUploadSajuStep(false);
-      setPersonalUploadConfirmStep(false);
       setPersonalUploadCameraVisible(false);
     }
-  }, [location.pathname]);
-
-  // 모임 업로드 페이지 벗어나면 실시간 촬영 플래그 초기화
-  useEffect(() => {
-    if (location.pathname !== ROUTES.GROUP_UPLOAD && location.pathname !== ROUTES.GROUP_UPLOAD_MEMBERS) {
-      setGroupUploadCameraVisible(false);
-    }
-  }, [location.pathname]);
-
-  // 모임 결과 페이지 벗어나면 탭 플래그 초기화
-  useEffect(() => {
-    if (location.pathname !== ROUTES.GROUP_RESULT) setGroupResultTab(null);
-  }, [location.pathname]);
-
-  // URL 변경 시 스크롤 맨 위로
-  useEffect(() => {
-    window.scrollTo(0, 0);
+    if (p !== ROUTES.GROUP_UPLOAD && p !== ROUTES.GROUP_UPLOAD_MEMBERS) setGroupUploadCameraVisible(false);
   }, [location.pathname]);
 
   // location.state 변경 감지
   useEffect(() => {
-    if (location.state?.frameImage) {
-      setFrameImageState(location.state.frameImage);
-    }
-    if (location.state?.fromPhotoBooth) {
-      setFromPhotoBoothState(location.state.fromPhotoBooth);
-    }
+    if (location.state?.frameImage) setFrameImageState(location.state.frameImage);
+    if (location.state?.fromPhotoBooth) setFromPhotoBoothState(location.state.fromPhotoBooth);
   }, [location.state]);
 
-  useEffect(() => {
-    pathnameRef.current = location.pathname;
-  }, [location.pathname]);
-
-  // /upload 진입 시 URL의 mode path와 state 동기화
-  useEffect(() => {
-    if (location.pathname === ROUTES.PERSONAL_UPLOAD) {
-      setMode("personal");
-    } else if (location.pathname === ROUTES.GROUP_UPLOAD || location.pathname === ROUTES.GROUP_UPLOAD_MEMBERS) {
-      setMode("group");
-    }
-  }, [location.pathname]);
-
   const handleStart = (selectedMode: AnalyzeMode) => {
-    setMode(selectedMode);
     navigate(getUploadPath(selectedMode));
   };
 
@@ -212,26 +172,28 @@ export default function App() {
   };
 
   const pathname = location.pathname;
-  /** 네컷 페이지에서 사용할 모드 (진입 시 state로 전달, 없으면 personal) */
+  const mode: AnalyzeMode =
+    pathname === ROUTES.PERSONAL_UPLOAD ? "personal"
+    : (pathname === ROUTES.GROUP_UPLOAD || pathname === ROUTES.GROUP_UPLOAD_MEMBERS) ? "group"
+    : "personal";
   const photoBoothMode: AnalyzeMode =
     (location.state as { mode?: AnalyzeMode } | null)?.mode ?? "personal";
 
-  const getGuideMessage = () =>
-    getGuideMessageFromConfig({
-      pathname,
-      isAnalyzing,
-      personalUploadSajuStep,
-      personalUploadCameraVisible,
-      groupUploadCameraVisible,
-      personalResultTab,
-      groupResultTab,
-    });
+  const guideMessage = getGuideMessageFromConfig({
+    pathname,
+    isAnalyzing,
+    personalUploadSajuStep,
+    personalUploadCameraVisible,
+    groupUploadCameraVisible,
+    personalResultTab,
+    groupResultTab,
+  });
 
   const isPhotoBooth = isPhotoBoothPath(pathname);
   const shouldHideHeader = isPhotoBooth && isPhotoBoothCapturing;
 
   return (
-    <Layout pathname={pathname}>
+    <Layout>
       <HideTurtleGuideProvider>
       {!shouldHideHeader && (
         <AppHeader
@@ -261,7 +223,6 @@ export default function App() {
                 onNavigateToMembers={(state) => navigate(ROUTES.GROUP_UPLOAD_MEMBERS, { state: state ?? {} })}
                 onNavigateToUpload={() => navigate(ROUTES.GROUP_UPLOAD)}
                 onSajuInputVisible={setPersonalUploadSajuStep}
-                onPersonalConfirmStepVisible={setPersonalUploadConfirmStep}
                 onPersonalCameraVisible={setPersonalUploadCameraVisible}
                 onGroupCameraVisible={setGroupUploadCameraVisible}
               />
@@ -441,7 +402,7 @@ export default function App() {
       {/* Global Floating Turtle Guide (체질 분석 탭에서는 숨김) */}
       <TurtleGuideGate
         pathname={pathname}
-        getGuideMessage={getGuideMessage}
+        message={guideMessage}
         isPhotoBooth={isPhotoBooth}
         isAnalyzing={isAnalyzing}
         photoBoothAction={
@@ -479,26 +440,25 @@ export default function App() {
 
 function TurtleGuideGate({
   pathname,
-  getGuideMessage,
+  message,
   isPhotoBooth,
   isAnalyzing,
   photoBoothAction,
 }: {
   pathname: string;
-  getGuideMessage: () => string;
+  message: string;
   isPhotoBooth: boolean;
   isAnalyzing?: boolean;
   photoBoothAction?: { label: string; onClick: () => void };
 }) {
   const { hideTurtleGuide } = useHideTurtleGuide();
   if (isPhotoBooth) return null;
-  // /analyzing 또는 분석 중인 UUID 페이지에서는 토글 닫아둔 상태여도 무조건 TurtleGuide 표시
   const isAnalyzingOnSharePath = isAnalyzing && (isPersonalSharePath(pathname) || isGroupSharePath(pathname));
   if (hideTurtleGuide && pathname !== ROUTES.ANALYZING && !isAnalyzingOnSharePath) return null;
   return (
     <TurtleGuide
       pathname={pathname}
-      message={getGuideMessage()}
+      message={message}
       isThinking={isAnalyzingPath(pathname) || isAnalyzingOnSharePath}
       thinkingMessage={
         (pathname === ROUTES.ANALYZING || isAnalyzingOnSharePath)
