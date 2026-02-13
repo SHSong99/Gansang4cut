@@ -30,16 +30,9 @@ import {
   getResultPath,
   isPhotoBoothPath,
   isAnalyzingPath,
-  isResultPath,
   isPersonalSharePath,
   isGroupSharePath,
 } from "@/shared/config/routes";
-import { analyzeGroupOverall, analyzeGroupPairs } from "@/shared/api/faceAnalysisApi";
-import {
-  createGroupAnalysisPlaceholder,
-  updateGroupAnalysis,
-  GroupAnalysisData,
-} from "@/shared/api/groupAnalysisApi";
 import { usePersonalAnalysisFlow } from "@/features/personal/hooks/usePersonalAnalysisFlow";
 import { useGroupAnalysisFlow } from "@/features/group/hooks/useGroupAnalysisFlow";
 
@@ -94,8 +87,18 @@ export default function App() {
     pathnameRef,
   });
 
-  /** 모임 궁합 분석 플로우 전용 상태·ref */
-  const groupFlow = useGroupAnalysisFlow();
+  /** 모임 궁합 분석 플로우 전용 상태·ref·로직 */
+  const groupFlow = useGroupAnalysisFlow({
+    setIsAnalyzing,
+    setAnalysisError,
+    setAnalysisDone,
+    setImages,
+    setFeatures,
+    setSaju,
+    setFaceMeshMetadata,
+    setShowAnalysisCompleteToast,
+    pathnameRef,
+  });
 
   // 결과 페이지 벗어나면 탭 초기화
   useEffect(() => {
@@ -175,171 +178,13 @@ export default function App() {
       return;
     }
 
-    // 그룹 모드: 공통 초기화 후 analyzing 이동
-    setAnalysisDone(false);
-    setAnalysisError(null);
-    setImages(capturedImages);
-    setFeatures(selectedFeatures);
-    setSaju(sajuData);
-    groupFlow.setGroupMembers(members!);
-    groupFlow.setUserTeamName("기운찬 도사님들의 모임");
-    groupFlow.setGroupAnalysisResult(null);
-    setFaceMeshMetadata(metadata ?? null);
-    setIsAnalyzing(true);
-    (async () => {
-      if (!metadata || !metadata.groupMembers || (metadata.groupMembers as unknown[]).length < 2) {
-        setAnalysisError("분석할 모임 데이터가 없습니다. 멤버 정보를 확인해 주세요.");
-        setIsAnalyzing(false);
-        return;
-      }
-      
-      try {
-        // 1. placeholder 생성하여 UUID 획득
-        const uuid = await createGroupAnalysisPlaceholder();
-        groupFlow.setCurrentGroupUuid(uuid);
-        
-        // 2. /analyzing 페이지로 이동 (분석중)
-        navigate(ROUTES.ANALYZING);
-        
-        const payload = {
-          ...metadata,
-          timestamp: (metadata as { timestamp?: string }).timestamp ?? new Date().toISOString(),
-        };
-
-        // 개인 관상(analyzeFace)처럼 단일 API 함수로 병렬 호출
-        const overallPromise = analyzeGroupOverall(payload);
-        const pairsPromise = analyzeGroupPairs(payload);
-
-        // pairs 결과를 보관 (overall 완료 시점에 이미 와 있으면 병합용, 나중에 오면 state만 갱신)
-        const pairsResultRef: { current: unknown[] | undefined } = { current: undefined };
-
-        // 1:1 궁합 완료 시 ref에 저장 + state 반영 (overall보다 먼저 와도 알림은 안 띄움)
-        const pairsPromiseWithCallback = pairsPromise.then((pairsResult) => {
-          console.log('📥 pairs 응답 수신:', pairsResult);
-          if (pairsResult.success && "pairs" in pairsResult && Array.isArray(pairsResult.pairs)) {
-            pairsResultRef.current = pairsResult.pairs;
-            groupFlow.setGroupAnalysisResult((prev) =>
-              prev
-                ? { ...prev, pairs: pairsResult.pairs }
-                : {
-                    success: true,
-                    timestamp: pairsResult.timestamp ?? "",
-                    members: pairsResult.members ?? [],
-                    pairs: pairsResult.pairs,
-                  }
-            );
-          }
-          return pairsResult;
-        }).catch((err) => {
-          console.error('❌ pairs 분석 실패:', err);
-          return { success: false, error: err };
-        });
-
-        // overall만 도착하면 분석 완료로 간주 → 알림 표시 및 결과 페이지 이동 (pairs는 기다리지 않음)
-        const overallResult = await overallPromise;
-        console.log('📥 overall 응답 수신:', overallResult);
-        if (!overallResult.success || !("overall" in overallResult)) {
-          setAnalysisError("error" in overallResult ? overallResult.error : "전체 궁합 분석에 실패했습니다.");
-          setIsAnalyzing(false);
-          return;
-        }
-
-        const finalGroupResult = {
-          success: true,
-          timestamp: overallResult.timestamp ?? payload.timestamp ?? "",
-          members: overallResult.members ?? [],
-          overall: overallResult.overall,
-          // pairs가 아직 안 왔으면 undefined → 결과 페이지에서 "1:1 궁합 분석 중..." 표시
-          pairs: pairsResultRef.current ?? undefined,
-        };
-        
-        groupFlow.setGroupAnalysisResult(finalGroupResult);
-        
-        // 먼저 UI 이동 처리 (pairs 기다리지 않음)
-        setAnalysisDone(true);
-        setIsAnalyzing(false);
-        // 사진부스에 있으면 자동 이동하지 않고 토스트만 표시 (사진 선택·저장 후 결과 보기 가능)
-        if (isPhotoBoothPath(pathnameRef.current)) {
-          setShowAnalysisCompleteToast(true);
-        } else {
-          navigate(`/group/share/${uuid}`);
-          if (!isResultPath(pathnameRef.current)) setShowAnalysisCompleteToast(true);
-        }
-        
-        // 3. 분석 완료 - DB에 결과 업데이트 
-        // overall 먼저 저장 (pairs 없이)
-        const apiMembers = (finalGroupResult.overall as any)?.members || finalGroupResult.members || [];
-        const mergedMembers = groupFlow.groupMembers.map((gm, idx) => {
-          const apiMember = apiMembers[idx] || {};
-          return {
-            id: gm.id || idx + 1,
-            name: gm.name,
-            birthDate: gm.birthDate || "",
-            birthTime: gm.birthTime || "",
-            gender: gm.gender || "male",
-            avatar: gm.avatar || "",
-            role: apiMember.role || "",
-            keywords: apiMember.keywords || [],
-            description: apiMember.description || "",
-            strengths: apiMember.strengths || [],
-            warnings: apiMember.warnings || [],
-          };
-        });
-        
-        // overall만 먼저 저장
-        try {
-          const initialSaveData: GroupAnalysisData = {
-            teamName: (finalGroupResult.overall as any)?.personality?.title || '모임 궁합 분석',
-            memberCount: groupFlow.groupMembers.length,
-            score: (finalGroupResult.overall as any)?.compatibility?.score,
-            members: mergedMembers,
-            overallAnalysis: finalGroupResult.overall as any,
-            pairsAnalysis: [], // 일단 빈 배열
-          };
-          await updateGroupAnalysis(uuid, initialSaveData);
-          console.log('✅ 그룹 분석 결과 DB 1차 저장 완료 (overall)');
-        } catch (saveError) {
-          console.error('그룹 분석 결과 DB 1차 저장 실패:', saveError);
-        }
-        
-        // pairs 완료 후 DB 업데이트
-        pairsPromiseWithCallback.then(async () => {
-          const finalPairs = pairsResultRef.current;
-          if (!finalPairs || !Array.isArray(finalPairs) || finalPairs.length === 0) {
-            console.log('⚠️ pairs 데이터 없음, DB 업데이트 스킵');
-            return;
-          }
-          
-          try {
-            const saveDataWithPairs: GroupAnalysisData = {
-              teamName: (finalGroupResult.overall as any)?.personality?.title || '모임 궁합 분석',
-              memberCount: groupFlow.groupMembers.length,
-              score: (finalGroupResult.overall as any)?.compatibility?.score,
-              members: mergedMembers,
-              overallAnalysis: finalGroupResult.overall as any,
-              pairsAnalysis: finalPairs.map((p: any) => ({
-                name1: p.name1 || p.member1,
-                name2: p.name2 || p.member2,
-                score: p.score,
-                reason: p.reason || "",
-                summary: p.summary || "",
-                strengths: p.strengths || [],
-                cautions: p.cautions || [],
-                tips: p.tips || [],
-                romanceLines: p.romanceLines || p.romance_lines || [],
-              })),
-            };
-            await updateGroupAnalysis(uuid, saveDataWithPairs);
-            console.log('✅ 그룹 분석 결과 DB 2차 저장 완료 (pairs 포함)');
-          } catch (pairsSaveError) {
-            console.error('그룹 분석 결과 DB pairs 저장 실패:', pairsSaveError);
-          }
-        });
-      } catch (error) {
-        setAnalysisError(error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.");
-        setIsAnalyzing(false);
-      }
-    })();
+    await groupFlow.startGroupAnalysis(
+      capturedImages,
+      selectedFeatures,
+      sajuData,
+      members!,
+      metadata
+    );
   };
 
   const handleViewRanking = (score?: number, _name?: string) => {
