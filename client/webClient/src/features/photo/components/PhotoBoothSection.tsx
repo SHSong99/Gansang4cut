@@ -2,18 +2,18 @@ import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { Camera, ArrowRight, ArrowLeft, Check, Printer } from "lucide-react";
-import { GlassCard } from "@/shared/ui/core/GlassCard";
-import { Card } from "@/shared/ui/core/card";
-import { ActionButton } from "@/shared/ui/core/ActionButton";
+import { GlassCard } from "@/components/ui/core/GlassCard";
+import { Card } from "@/components/ui/core/card";
+import { ActionButton } from "@/components/ui/core/ActionButton";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/shared/ui/forms/select";
-import { AnalyzeMode } from "@/shared/types";
-import { getResultPath } from "@/shared/config/routes";
+} from "@/components/ui/forms/select";
+import { AnalyzeMode } from "@/types";
+import { getResultPath } from "@/routes/routes";
 import film01 from "@/assets/film_01.png";
 import film02 from "@/assets/film_02.png";
 import frame01 from "@/assets/frame_01.png";
@@ -373,7 +373,7 @@ export const PhotoBoothSection: React.FC<PhotoBoothSectionProps> = ({
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const timerIntervalRef = useRef<any>(null);
+  const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const shutterAudioRef = useRef<HTMLAudioElement | null>(null);
   const frameCanvasRef = useRef<HTMLCanvasElement>(null);
   const navigate = useNavigate();

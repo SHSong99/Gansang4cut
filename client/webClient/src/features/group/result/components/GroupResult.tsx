@@ -1,123 +1,27 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ActionButton } from "@/shared/ui/core/ActionButton";
-import { Trophy, Users, UserCheck, AlertTriangle, Sparkles, Award, MessageSquare, ShieldCheck, Calendar, ScrollText, MousePointerClick, Share2, Download, Loader2, Images } from "lucide-react";
-import { GroupMember } from "@/shared/types";
-import { CardTitle } from "@/shared/ui/core/card";
-import { GlassCard } from "@/shared/ui/core/GlassCard";
-import { TabNavigation } from "@/shared/components/TabNavigation";
-import { Badge } from "@/shared/ui/core/badge";
-import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
-import { RelationMapSidebar, type RelationMapMember } from "./RelationMapSidebar";
-import { RelationMapView, type RelationWithLevel } from "./RelationMapView";
-import { RelationDetailCard, getRelationLevel, type RelationPairForDetail } from "./RelationDetailCard";
-import { Modal, ModalHeader, ModalBody } from "@/shared/ui/core/Modal";
-import { saveGroupAnalysis, type GroupAnalysisData } from "@/shared/api/groupAnalysisApi";
-import { useIsMobile } from "@/shared/lib/hooks/use-mobile";
+import { ActionButton } from "@/components/ui/core/ActionButton";
+import { Trophy, Users, UserCheck, AlertTriangle, Sparkles, Award, MessageSquare, ShieldCheck, Calendar, ScrollText, Share2, Download, Loader2, Images } from "lucide-react";
+import { GroupMember } from "@/types";
+import { GlassCard } from "@/components/ui/core/GlassCard";
+import { TabNavigation } from "@/components/common/TabNavigation";
+import { Badge } from "@/components/ui/core/badge";
+import { ImageWithFallback } from "@/components/common/ImageWithFallback";
+import { type RelationMapMember } from "./RelationMapSidebar";
+import { type RelationWithLevel } from "./RelationMapView";
+import { getRelationLevel, type RelationPairForDetail } from "./RelationDetailCard";
+import { saveGroupAnalysis, type GroupAnalysisData } from "@/services/groupAnalysisApi";
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+    getCircleAngles,
+    ROLE_STYLE_MAP,
+    MEMBER_CARD_PALETTE,
+    type GroupResultProps,
+} from "./GroupResultTypes";
+import { GroupResultShareModal } from "./GroupResultShareModal";
+import { PairsTab } from "./PairsTab";
 
-/** 2~7명 원형 다이어그램: 인원수별 각도(라디안) 배열. 맨 위(-π/2)부터 시계방향 */
-function getCircleAngles(count: number): number[] {
-    const angles: number[] = [];
-    for (let i = 0; i < count; i++) {
-        angles.push(-Math.PI / 2 + (2 * Math.PI * i) / count);
-    }
-    return angles;
-}
-
-/** 역할 스타일 5종 (인원이 6~7명일 때 인덱스로 순환) */
-const ROLE_STYLE_MAP = [
-    { gradientId: "leaderGradient", textColor: "#F59E0B", badge: "⚡", shortLabel: "리더" },
-    { gradientId: "centerGradient", textColor: "#6B7280", badge: "🪨", shortLabel: "중심" },
-    { gradientId: "balanceGradient", textColor: "#10B981", badge: "🌿", shortLabel: "밸런스" },
-    { gradientId: "mediatorGradient", textColor: "#2563EB", badge: "🌊", shortLabel: "중재" },
-    { gradientId: "energyGradient", textColor: "#EF4444", badge: "🔥", shortLabel: "에너지" },
-] as const;
-
-/** 개인별 포지션 카드용 공통 컬러 팔레트 (역할 배지·키워드 태그 멤버별 색상, 주의 카드 amber와 구분) */
-const MEMBER_CARD_PALETTE = [
-    { badge: "bg-emerald-50 text-emerald-800 border-emerald-200", tag: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: "text-emerald-600" },
-    { badge: "bg-orange-50 text-orange-800 border-orange-200", tag: "bg-orange-50 text-orange-700 border-orange-200", icon: "text-orange-600" },
-    { badge: "bg-sky-50 text-sky-800 border-sky-200", tag: "bg-sky-50 text-sky-700 border-sky-200", icon: "text-sky-600" },
-    { badge: "bg-indigo-50 text-indigo-800 border-indigo-200", tag: "bg-indigo-50 text-indigo-700 border-indigo-200", icon: "text-indigo-600" },
-    { badge: "bg-violet-50 text-violet-800 border-violet-200", tag: "bg-violet-50 text-violet-700 border-violet-200", icon: "text-violet-600" },
-    { badge: "bg-pink-50 text-pink-800 border-pink-200", tag: "bg-pink-50 text-pink-700 border-pink-200", icon: "text-pink-600" },
-    { badge: "bg-rose-50 text-rose-800 border-rose-200", tag: "bg-rose-50 text-rose-700 border-rose-200", icon: "text-rose-600" },
-] as const;
-
-/** 모임 궁합 API 응답. overall + pairs 로 전체 화면 데이터 채움 */
-export type GroupAnalysisResultProp = {
-    success: boolean;
-    members: Array<{ id?: number; name: string; sajuInfo?: unknown }>;
-    groupCombination?: string;
-    /** 전체 궁합 (personality, compatibility, teamwork, maintenance, members) */
-    overall?: {
-        personality: { title: string; harmony: string; comprehensive: string };
-        compatibility: { score: number };
-        teamwork: {
-            communication: number;
-            speed: number;
-            stability: number;
-            communicationDetail: string;
-            speedDetail: string;
-            stabilityDetail: string;
-        };
-        maintenance: {
-            do?: string[];
-            dont?: string[];
-            maintenanceCards?: Array<{ label: string; title: string; description: string }>;
-            /** 문제아 한 명 + 선정 이유 한 줄 + 생존 전략 2~4가지 + 모임이 오래 가려면 고칠 점 3~4가지 */
-            problemChild?: { name: string; whySentence?: string; survivalStrategy?: string[]; guidelines: string[] };
-            /** 돈을 가장 많이 벌 것 같은 사람 */
-            richestPerson?: { name: string; whySentence?: string; detailedReasons?: string[] };
-            /** 모임의 핵심 인물 */
-            keyPerson?: { name: string; whySentence?: string; tips?: string[] };
-        };
-        members: Array<{
-            name: string;
-            role: string;
-            keywords: string[];
-            description: string;
-            strengths: string[];
-            warnings: string[];
-        }>;
-    };
-    /** 1대1 궁합 목록 */
-    pairs?: Array<{
-        member1: string;
-        member2: string;
-        rank: number;
-        score: number;
-        type: string;
-        reason: string;
-        summary: string;
-        /** 연애 궁합 3줄 (API: romanceLines 또는 romance_lines) */
-        romanceLines?: string[];
-        strengths?: string[];
-        cautions?: string[];
-        tips?: string[];
-    }>;
-} | null;
-
-interface GroupResultProps {
-    groupMembers?: GroupMember[];
-    /** 모임 궁합 API 응답 (members, groupCombination). 있으면 이 데이터로 렌더링 가능 */
-    groupAnalysisResult?: GroupAnalysisResultProp;
-    /** 분석 진행 중 여부. true이고 overall 미도착 시 로딩 표시(더미 미사용) */
-    isAnalyzing?: boolean;
-    onViewRanking?: (score: number, defaultName: string) => void;
-    /** 이미 랭킹 등록된 상태에서 '랭킹 보기' 클릭 시 (등록 폼 없이 목록만) */
-    onViewRankingViewOnly?: () => void;
-    /** 랭킹 등록 완료 여부 (버튼 문구: '랭킹 보기' vs '랭킹 등록하기') */
-    hasRegisteredRanking?: boolean;
-    /** 탭 변경 시 TurtleGuide 멘트용 (App에서 구독) */
-    onTabChange?: (tab: "overall" | "pairs" | "ssafy-cut") => void;
-    /** 싸피네컷(네컷) 페이지로 이동 (개인 결과처럼 결과 페이지에서 진입용) */
-    onNavigateToPhotoBooth?: () => void;
-    /** 분석 시 생성된 UUID (공유 링크용) */
-    analysisUuid?: string | null;
-    /** 싸피네컷 탭 숨김 (공유 페이지에서 사용) */
-    hideSsafyCut?: boolean;
-}
+export type { GroupAnalysisResultProp } from "./GroupResultTypes";
 
 export const GroupResult: React.FC<GroupResultProps> = ({
     groupMembers = [],
@@ -161,7 +65,7 @@ export const GroupResult: React.FC<GroupResultProps> = ({
                 }
             }
         } catch (error) {
-            console.error("Failed to load group frame image:", error);
+            if (import.meta.env.DEV) console.error("Failed to load group frame image:", error);
         }
     }, [currentTab]);
     // 멤버 선택 해제 시 상세창도 닫기
@@ -243,7 +147,7 @@ export const GroupResult: React.FC<GroupResultProps> = ({
                 })),
             };
             
-            console.log('📦 저장할 단체 분석 데이터:', saveData);
+            if (import.meta.env.DEV) console.log('📦 저장할 단체 분석 데이터:', saveData);
             
             // API 호출하여 저장
             const uuid = await saveGroupAnalysis(saveData);
@@ -402,7 +306,7 @@ export const GroupResult: React.FC<GroupResultProps> = ({
     const relationMapMembers: RelationMapMember[] = membersWithRoles.map((m) => ({
         id: m.id,
         name: m.name,
-        role: m.role,
+        role: m.role ?? "",
         avatar: m.avatar,
     }));
 
@@ -1246,295 +1150,19 @@ export const GroupResult: React.FC<GroupResultProps> = ({
                         )
                     )}
 
-                    {/* 1:1 궁합 섹션 */}
                     {currentTab === "pairs" && (
-                        isMobile ? (
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: 0.1, duration: 0.5, ease: "easeOut" }}
-                                className="space-y-0 w-full max-w-full"
-                                style={{ paddingTop: "var(--flow-block)", paddingBottom: "var(--flow-block)" }}
-                            >
-                                {/* 모바일: 소제목 → 본문/컴포넌트 문서형 */}
-                                {groupAnalysisResult?.overall != null && groupAnalysisResult?.pairs === undefined ? (
-                                    <div className="flex flex-col items-center justify-center py-12 gap-3 text-gray-600">
-                                        <Loader2 className="w-10 h-10 text-brand-orange animate-spin" aria-hidden />
-                                        <p className="text-base font-medium">1:1 궁합 분석 중...</p>
-                                        <p className="text-xs text-gray-500">잠시만 기다려 주세요.</p>
-                                    </div>
-                                ) : (
-                                    <>
-                                        <section className="section-flow">
-                                            <h2 className="text-base font-bold text-gray-800 font-display flow-mb-block w-full">관계맵</h2>
-                                            <p className="text-xs text-gray-500 font-sans flow-mb-block w-full">멤버를 선택하면 해당 멤버와의 1:1 궁합을 확인할 수 있어요.</p>
-                                            <div className="flex flex-col lg:flex-row gap-3 w-full max-w-full">
-                                                <RelationMapSidebar
-                                                    members={relationMapMembers}
-                                                    selectedName={selectedMemberForRelation}
-                                                    onSelect={setSelectedMemberForRelation}
-                                                />
-                                                <div className="flex-1 min-w-0 flex flex-col gap-4">
-                                                    <RelationMapView
-                                                        members={relationMapMembers}
-                                                        selectedMemberForRelation={selectedMemberForRelation}
-                                                        relations={relationsForMapView}
-                                                        selectedPair={selectedPairDetail ? { member1: selectedPairDetail.member1, member2: selectedPairDetail.member2 } : null}
-                                                        onSelectPair={setSelectedPairDetail}
-                                                    />
-                                                    {selectedPairDetail && (
-                                                        <RelationDetailCard
-                                                            pair={selectedPairDetail}
-                                                            avatar1={relationMapMembers.find((m) => m.name === selectedPairDetail.member1)?.avatar}
-                                                            avatar2={relationMapMembers.find((m) => m.name === selectedPairDetail.member2)?.avatar}
-                                                        />
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </section>
-                                        <section className="section-flow">
-                                            <h2 className="text-base font-bold text-gray-800 font-display flow-mb-block w-full">베스트 TOP3</h2>
-                                            <ul className="flow-col w-full max-w-full">
-                                                {bestPairs.map((pair, idx) => (
-                                                    <li key={`${pair.member1}-${pair.member2}`} className="border-b border-gray-100 pb-4 last:border-0 last:pb-0 w-full">
-                                                        <div className="flex items-center justify-between gap-2 mb-2">
-                                                            <span className="font-bold text-gray-900 font-display text-sm min-w-0 break-keep">{pair.member1} ↔ {pair.member2}</span>
-                                                            <span className="text-lg font-extrabold text-sky-600 tabular-nums shrink-0">{pair.score}점</span>
-                                                        </div>
-                                                        <p className="text-xs text-gray-800 font-sans leading-relaxed mb-1 w-full min-w-0 break-words">{pair.reason}</p>
-                                                        <p className="text-[10px] text-gray-600 font-sans w-full min-w-0 break-words">{pair.summary}</p>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </section>
-                                        <section className="section-flow">
-                                            <h2 className="text-base font-bold text-gray-800 font-display flow-mb-block w-full">워스트 TOP3</h2>
-                                            <ul className="flow-col w-full max-w-full">
-                                                {worstPairs.map((pair, idx) => (
-                                                    <li key={`${pair.member1}-${pair.member2}`} className="border-b border-gray-100 pb-4 last:border-0 last:pb-0 w-full">
-                                                        <div className="flex items-center justify-between gap-2 mb-2">
-                                                            <span className="font-bold text-gray-900 font-display text-sm min-w-0 break-keep">{pair.member1} ↔ {pair.member2}</span>
-                                                            <span className="text-lg font-extrabold text-slate-600 tabular-nums shrink-0">{pair.score}점</span>
-                                                        </div>
-                                                        <p className="text-xs text-gray-800 font-sans leading-relaxed mb-1 w-full min-w-0 break-words">{pair.reason}</p>
-                                                        <p className="text-[10px] text-gray-600 font-sans w-full min-w-0 break-words">{pair.summary}</p>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </section>
-                                    </>
-                                )}
-                            </motion.div>
-                        ) : (
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.1, duration: 0.5, ease: "easeOut" }}
-                            className="space-y-4 sm:space-y-6 lg:space-y-8"
-                        >
-                            {/* API 분리 시: 전체 궁합은 왔고 1:1은 아직 로딩 중 */}
-                            {groupAnalysisResult?.overall != null && groupAnalysisResult?.pairs === undefined ? (
-                                <div className="flex flex-col items-center justify-center py-12 sm:py-20 gap-3 sm:gap-4 text-gray-600">
-                                    <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-brand-orange animate-spin" aria-hidden />
-                                    <p className="text-base sm:text-lg font-medium">1:1 궁합 분석 중...</p>
-                                    <p className="text-xs sm:text-sm text-gray-500">잠시만 기다려 주세요.</p>
-                                </div>
-                            ) : (
-                        <>
-                            {/* 관계맵 - 개인별 포지션 스타일 통일 */}
-                            <div className="mt-6 sm:mt-8">
-                                <div className="flex flex-wrap items-center gap-3 sm:gap-4 pb-3 sm:pb-4">
-                                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-orange-200 to-orange-100 border-2 rounded-xl flex items-center justify-center shadow-sm shrink-0">
-                                        <UserCheck className="w-5 h-5 sm:w-6 sm:h-6 text-orange-600" />
-                                    </div>
-                                    <h3 className="font-bold text-lg sm:text-xl lg:text-2xl text-gray-800 font-display">관계맵</h3>
-                                    {selectedMemberForRelation && (
-                                        <motion.div 
-                                            className="ml-auto hidden sm:flex items-center gap-2 px-4 py-2 bg-orange-50 text-brand-orange rounded-xl text-sm font-medium border border-orange-200 shadow-sm"
-                                            initial={{ opacity: 0, x: 10 }}
-                                            animate={{ opacity: 1, x: 0 }}
-                                            exit={{ opacity: 0, x: 10 }}
-                                            transition={{ duration: 0.3 }}
-                                        >
-                                            <motion.span 
-                                                className="inline-flex" 
-                                                aria-hidden
-                                                animate={{ 
-                                                    y: [0, -3, 0],
-                                                }}
-                                                transition={{
-                                                    duration: 1.5,
-                                                    repeat: Infinity,
-                                                    ease: "easeInOut",
-                                                }}
-                                            >
-                                                <MousePointerClick className="w-4 h-4" strokeWidth={2.5} />
-                                            </motion.span>
-                                            <span>상대 프로필을 클릭하면 상세 궁합을 확인할 수 있어요.</span>
-                                        </motion.div>
-                                    )}
-                                </div>
-                                <div className="flex flex-col lg:flex-row gap-3 sm:gap-4">
-                                        <RelationMapSidebar
-                                            members={relationMapMembers}
-                                            selectedName={selectedMemberForRelation}
-                                            onSelect={setSelectedMemberForRelation}
-                                        />
-                                        <div className="flex-1 min-w-0 flex flex-col gap-4">
-                                            <RelationMapView
-                                                members={relationMapMembers}
-                                                selectedMemberForRelation={selectedMemberForRelation}
-                                                relations={relationsForMapView}
-                                                selectedPair={selectedPairDetail ? { member1: selectedPairDetail.member1, member2: selectedPairDetail.member2 } : null}
-                                                onSelectPair={setSelectedPairDetail}
-                                            />
-                                            {selectedPairDetail && (
-                                                <RelationDetailCard
-                                                    pair={selectedPairDetail}
-                                                    avatar1={relationMapMembers.find((m) => m.name === selectedPairDetail.member1)?.avatar}
-                                                    avatar2={relationMapMembers.find((m) => m.name === selectedPairDetail.member2)?.avatar}
-                                                />
-                                            )}
-                                        </div>
-                                    </div>
-                            </div>
-
-
-                            {/* 베스트/워스트 TOP3 */}
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
-                                {/* 베스트 TOP3 — 파란색 계열(공통 컬러) */}
-                                <GlassCard className="border-2 sm:border-4 border-white rounded-2xl sm:rounded-[32px] shadow-clay-md p-4 sm:p-6 bg-gradient-to-br from-sky-50/50 via-white to-blue-50/30">
-                                    <div className="flex items-center gap-2.5 sm:gap-3 mb-3 sm:mb-4 pb-3 sm:pb-4">
-                                        <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-sky-400/30 to-blue-400/20 border-2 border-sky-400 rounded-xl flex items-center justify-center shadow-sm shrink-0">
-                                            <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-sky-600" />
-                                        </div>
-                                        <CardTitle className="text-lg sm:text-xl font-bold text-gray-900 font-display">베스트 TOP3</CardTitle>
-                                    </div>
-                                    <div className="space-y-3 sm:space-y-4">
-                                        {bestPairs.map((pair, idx) => (
-                                            <motion.div
-                                                key={`${pair.member1}-${pair.member2}`}
-                                                initial={{ opacity: 0, x: -20 }}
-                                                animate={{ opacity: 1, x: 0 }}
-                                                transition={{ delay: 0.1 + idx * 0.1 }}
-                                                className="p-3 sm:p-5 bg-gradient-to-br from-sky-50 to-blue-50/80 rounded-xl sm:rounded-2xl border-2 border-sky-200 shadow-sm hover:shadow-md transition-all relative"
-                                            >
-                                                {/* 순위 뱃지 */}
-                                                <div className="absolute -top-2 -left-2 z-10">
-                                                    <Badge 
-                                                        variant="default"
-                                                        className="text-sm font-bold px-3 py-1 rounded-full shadow-md bg-gradient-to-br from-blue-500 to-blue-600 text-blue-50 border-blue-700"
-                                                    >
-                                                        {pair.rank}위
-                                                    </Badge>
-                                                </div>
-                                                <div className="flex items-center justify-between mb-3">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="relative h-10 w-14 shrink-0 flex items-center" aria-hidden>
-                                                            <div className="absolute left-0 top-0 h-10 w-10 rounded-full border-2 border-white bg-slate-100 overflow-hidden shadow-sm z-0">
-                                                                {(() => {
-                                                                    const m1 = relationMapMembers.find(m => m.name === pair.member1);
-                                                                    return m1?.avatar?.trim() ? (
-                                                                        <img src={m1.avatar} alt={pair.member1} className="h-full w-full object-cover" />
-                                                                    ) : (
-                                                                        <span className="flex h-full w-full items-center justify-center text-sm font-semibold text-slate-600">{pair.member1[0] ?? "?"}</span>
-                                                                    );
-                                                                })()}
-                                                            </div>
-                                                            <div className="absolute left-5 top-0 h-10 w-10 rounded-full border-2 border-white bg-slate-100 overflow-hidden shadow-sm z-10">
-                                                                {(() => {
-                                                                    const m2 = relationMapMembers.find(m => m.name === pair.member2);
-                                                                    return m2?.avatar?.trim() ? (
-                                                                        <img src={m2.avatar} alt={pair.member2} className="h-full w-full object-cover" />
-                                                                    ) : (
-                                                                        <span className="flex h-full w-full items-center justify-center text-sm font-semibold text-slate-600">{pair.member2[0] ?? "?"}</span>
-                                                                    );
-                                                                })()}
-                                                            </div>
-                                                        </div>
-                                                        <span className="font-bold text-gray-900 font-display text-base sm:text-lg">{pair.member1} ↔ {pair.member2}</span>
-                                                    </div>
-                                                    <div className="inline-flex items-baseline gap-1.5 rounded-xl sm:rounded-2xl bg-sky-50 shadow-[6px_6px_12px_rgba(0,0,0,0.06),-6px_-6px_12px_rgba(255,255,255,0.9)] py-2 px-3 sm:py-2.5 sm:px-4 border border-sky-100/50 w-fit">
-                                                        <span className="text-xl sm:text-2xl font-extrabold text-sky-600 tabular-nums">{pair.score}</span>
-                                                        <span className="text-xs sm:text-sm font-bold text-sky-500">점</span>
-                                                    </div>
-                                                </div>
-                                                <p className="text-xs sm:text-sm text-gray-800 mb-1.5 sm:mb-2 font-sans leading-relaxed min-w-0 break-words">{pair.reason}</p>
-                                                <p className="text-[10px] sm:text-xs text-gray-600 font-sans leading-relaxed bg-white/60 p-1.5 sm:p-2 rounded-lg min-w-0 break-words">{pair.summary}</p>
-                                            </motion.div>
-                                        ))}
-                                    </div>
-                                </GlassCard>
-
-                                {/* 워스트 TOP3 — 그레이톤 */}
-                                <GlassCard className="border-2 sm:border-4 border-white rounded-2xl sm:rounded-[32px] shadow-clay-md p-4 sm:p-6 bg-gradient-to-br from-slate-50/50 via-white to-slate-100/30">
-                                    <div className="flex items-center gap-2.5 sm:gap-3 mb-3 sm:mb-4 pb-3 sm:pb-4">
-                                        <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-slate-300/50 to-slate-400/30 border-2 border-slate-400 rounded-xl flex items-center justify-center shadow-sm shrink-0">
-                                            <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-slate-600" />
-                                        </div>
-                                        <CardTitle className="text-lg sm:text-xl font-bold text-gray-900 font-display">워스트 TOP3</CardTitle>
-                                    </div>
-                                    <div className="space-y-3 sm:space-y-4">
-                                        {worstPairs.map((pair, idx) => (
-                                            <motion.div
-                                                key={`${pair.member1}-${pair.member2}`}
-                                                initial={{ opacity: 0, x: 20 }}
-                                                animate={{ opacity: 1, x: 0 }}
-                                                transition={{ delay: 0.1 + idx * 0.1 }}
-                                                className="p-3 sm:p-5 bg-gradient-to-br from-slate-50 to-slate-100/80 rounded-xl sm:rounded-2xl border-2 border-slate-200 shadow-sm hover:shadow-md transition-all relative"
-                                            >
-                                                {/* 순위 뱃지 */}
-                                                <div className="absolute -top-2 -left-2 z-10">
-                                                    <Badge 
-                                                        variant="default"
-                                                        className="text-xs sm:text-sm font-bold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full shadow-md bg-gradient-to-br from-gray-500 to-gray-600 text-gray-50 border-gray-700"
-                                                    >
-                                                        {idx + 1}위
-                                                    </Badge>
-                                                </div>
-                                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 sm:mb-3">
-                                                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                                                        <div className="relative h-9 w-12 sm:h-10 sm:w-14 shrink-0 flex items-center" aria-hidden>
-                                                            <div className="absolute left-0 top-0 h-9 w-9 sm:h-10 sm:w-10 rounded-full border-2 border-white bg-slate-100 overflow-hidden shadow-sm z-0">
-                                                                {(() => {
-                                                                    const m1 = relationMapMembers.find(m => m.name === pair.member1);
-                                                                    return m1?.avatar?.trim() ? (
-                                                                        <img src={m1.avatar} alt={pair.member1} className="h-full w-full object-cover" />
-                                                                    ) : (
-                                                                        <span className="flex h-full w-full items-center justify-center text-xs sm:text-sm font-semibold text-slate-600">{pair.member1[0] ?? "?"}</span>
-                                                                    );
-                                                                })()}
-                                                            </div>
-                                                            <div className="absolute left-4 sm:left-5 top-0 h-9 w-9 sm:h-10 sm:w-10 rounded-full border-2 border-white bg-slate-100 overflow-hidden shadow-sm z-10">
-                                                                {(() => {
-                                                                    const m2 = relationMapMembers.find(m => m.name === pair.member2);
-                                                                    return m2?.avatar?.trim() ? (
-                                                                        <img src={m2.avatar} alt={pair.member2} className="h-full w-full object-cover" />
-                                                                    ) : (
-                                                                        <span className="flex h-full w-full items-center justify-center text-xs sm:text-sm font-semibold text-slate-600">{pair.member2[0] ?? "?"}</span>
-                                                                    );
-                                                                })()}
-                                                            </div>
-                                                        </div>
-                                                        <span className="font-bold text-gray-900 font-display text-base sm:text-lg min-w-0 break-words">{pair.member1} ↔ {pair.member2}</span>
-                                                    </div>
-                                                    <div className="inline-flex items-baseline gap-1.5 rounded-xl sm:rounded-2xl bg-slate-100 shadow-[6px_6px_12px_rgba(0,0,0,0.06),-6px_-6px_12px_rgba(255,255,255,0.9)] py-2 px-3 sm:py-2.5 sm:px-4 border border-slate-200/50 w-fit">
-                                                        <span className="text-xl sm:text-2xl font-extrabold text-slate-600 tabular-nums">{pair.score}</span>
-                                                        <span className="text-xs sm:text-sm font-bold text-slate-500">점</span>
-                                                    </div>
-                                                </div>
-                                                <p className="text-xs sm:text-sm text-gray-800 mb-1.5 sm:mb-2 font-sans leading-relaxed min-w-0 break-words">{pair.reason}</p>
-                                                <p className="text-[10px] sm:text-xs text-gray-600 font-sans leading-relaxed bg-white/60 p-1.5 sm:p-2 rounded-lg min-w-0 break-words">{pair.summary}</p>
-                                            </motion.div>
-                                        ))}
-                                    </div>
-                                </GlassCard>
-                            </div>
-
-                        </>
-                            )}
-                        </motion.div>
-                        )
+                        <PairsTab
+                            isMobile={isMobile}
+                            isPairsLoading={groupAnalysisResult?.overall != null && groupAnalysisResult?.pairs === undefined}
+                            relationMapMembers={relationMapMembers}
+                            selectedMemberForRelation={selectedMemberForRelation}
+                            setSelectedMemberForRelation={setSelectedMemberForRelation}
+                            relationsForMapView={relationsForMapView}
+                            selectedPairDetail={selectedPairDetail}
+                            setSelectedPairDetail={setSelectedPairDetail}
+                            bestPairs={bestPairs}
+                            worstPairs={worstPairs}
+                        />
                     )}
 
                     {/* 싸피네컷 탭 — 모임용 저장 이미지 표시 또는 네컷 페이지 진입 */}
@@ -1631,35 +1259,13 @@ export const GroupResult: React.FC<GroupResultProps> = ({
                 </ActionButton>
             </div>
             
-            {/* 링크 공유 모달 */}
-            <Modal isOpen={isShareModalOpen} onClose={() => setIsShareModalOpen(false)} size="md">
-                <ModalHeader description="QR 코드를 스캔하거나 링크를 공유하세요">
-                    결과 공유하기
-                </ModalHeader>
-                <ModalBody>
-                    <div className="flex flex-col items-center gap-6">
-                        <div className="bg-white p-4 rounded-2xl shadow-clay-sm border-4 border-brand-orange-muted">
-                            <img 
-                                src={qrCodeUrl} 
-                                alt="QR Code" 
-                                className="w-48 h-48"
-                            />
-                        </div>
-                        <p className="text-sm text-gray-500 text-center">
-                            QR 코드를 스캔하면 결과 페이지로 이동합니다
-                        </p>
-                        <div className="flex gap-3 w-full">
-                            <ActionButton 
-                                variant="secondary" 
-                                onClick={handleCopyLink}
-                                className="flex-1 flex items-center justify-center gap-2"
-                            >
-                                링크 복사
-                            </ActionButton>
-                        </div>
-                    </div>
-                </ModalBody>
-            </Modal>
+            <GroupResultShareModal
+                isOpen={isShareModalOpen}
+                onClose={() => setIsShareModalOpen(false)}
+                shareUrl={shareUrl}
+                qrCodeUrl={qrCodeUrl}
+                onCopyLink={handleCopyLink}
+            />
         </div>
     );
 };

@@ -1,17 +1,17 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
-import { GlassCard } from "@/shared/ui/core/GlassCard";
-import { ActionButton } from "@/shared/ui/core/ActionButton";
-import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
+import { GlassCard } from "@/components/ui/core/GlassCard";
+import { ActionButton } from "@/components/ui/core/ActionButton";
+import { ImageWithFallback } from "@/components/common/ImageWithFallback";
 import { Utensils, Sparkles, Download, Upload, X, CheckCircle2 } from "lucide-react";
-import { SajuAnalysisResponse } from "@/shared/api/sajuApi";
-import { API_ENDPOINTS } from "@/shared/api/config";
+import { SajuAnalysisResponse } from "@/services/sajuApi";
+import { API_ENDPOINTS } from "@/services/config";
 import profileImage from "@/assets/profile.png";
 import selfieImage from "@/assets/selfie.png";
 import turtleImage from "@/assets/turtle.png";
 import futureFilmLogoSrc from "@/assets/future_film_logo.svg";
 import { FiveElementsDisplay, type OhengCounts } from "./FiveElementsDisplay";
-import type { SajuInfo, TotalReview, WelstoryMenuItem, RecommendedMenu } from "@/shared/api/faceAnalysisApi";
+import type { SajuInfo, TotalReview, WelstoryMenuItem, RecommendedMenu } from "@/services/faceAnalysisApi";
 
 /** 한 글자씩 채워지는 타이핑 효과. skipToEnd 시 애니 없이 전체 텍스트 즉시 노출 (복귀 시용) */
 function useTypewriter(

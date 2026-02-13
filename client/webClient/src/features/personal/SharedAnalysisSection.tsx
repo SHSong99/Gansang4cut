@@ -1,22 +1,13 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "motion/react";
 import { Brain, Heart, Loader2, AlertCircle, Clock } from "lucide-react";
 import { FaceAnalysis } from "./face/components/FaceAnalysis";
 import { StatsAnalysis, type ConstitutionPhase } from "./stats/components/StatsAnalysis";
-import { TabNavigation } from "@/shared/components/TabNavigation";
-import { ActionButton } from "@/shared/ui/core/ActionButton";
-import { getPersonalAnalysis, PersonalAnalysisData, AnalysisStatus } from "@/shared/api/personalAnalysisApi";
-import { ROUTES } from "@/shared/config/routes";
-
-/**
- * URL pathname에서 UUID 추출
- * /personal/9beefa5f-10a1-453c-9203-5aa7189bb14e -> 9beefa5f-10a1-453c-9203-5aa7189bb14e
- */
-function extractUuidFromPath(pathname: string): string | null {
-    const match = pathname.match(/^\/personal\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-    return match ? match[1] : null;
-}
+import { TabNavigation } from "@/components/common/TabNavigation";
+import { ActionButton } from "@/components/ui/core/ActionButton";
+import { getPersonalAnalysis, PersonalAnalysisData, AnalysisStatus } from "@/services/personalAnalysisApi";
+import { ROUTES } from "@/routes/routes";
 
 /**
  * 공유 링크로 접속했을 때 보여주는 결과 페이지
@@ -24,11 +15,8 @@ function extractUuidFromPath(pathname: string): string | null {
  * 관상 분석, 체질 분석 탭만 표시
  */
 export const SharedAnalysisSection: React.FC = () => {
-    const location = useLocation();
     const navigate = useNavigate();
-    
-    // URL에서 UUID 직접 추출 (useParams 대신)
-    const uuid = extractUuidFromPath(location.pathname);
+    const { uuid } = useParams<"uuid">();
     
     const [currentTab, setCurrentTab] = useState<"physiognomy" | "constitution">("physiognomy");
     const [isLoading, setIsLoading] = useState(true);
@@ -72,12 +60,9 @@ export const SharedAnalysisSection: React.FC = () => {
 
     // UUID로 데이터 조회
     useEffect(() => {
-        console.log("🔗 공유 페이지 접근, pathname:", location.pathname);
-        console.log("🔗 추출된 UUID:", uuid);
-        
         setIsLoading(true);
         fetchData();
-    }, [uuid, fetchData, location.pathname]);
+    }, [uuid, fetchData]);
 
     // 분석 중일 때 주기적으로 상태 확인 (polling)
     useEffect(() => {

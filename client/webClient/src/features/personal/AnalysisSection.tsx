@@ -1,21 +1,21 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Brain, Heart, Camera, RotateCcw, Download, QrCode, Images, Share2, ImageOff, Loader2, User } from "lucide-react";
-import { ActionButton } from "@/shared/ui/core/ActionButton";
+import { ActionButton } from "@/components/ui/core/ActionButton";
 import { FaceAnalysis } from "./face/components/FaceAnalysis";
 import { StatsAnalysis, type ConstitutionPhase } from "./stats/components/StatsAnalysis";
-import { Modal, ModalHeader, ModalBody } from "@/shared/ui/core/Modal";
-import { SajuAnalysisResponse } from "@/shared/api/sajuApi";
+import { Modal, ModalHeader, ModalBody } from "@/components/ui/core/Modal";
+import { SajuAnalysisResponse } from "@/services/sajuApi";
 import { 
     Stage1Response, 
     TotalReview, 
     transformToFaceAnalysisFeatures 
-} from "@/shared/api/faceAnalysisApi";
-import { savePersonalAnalysis } from "@/shared/api/personalAnalysisApi";
+} from "@/services/faceAnalysisApi";
+import { savePersonalAnalysis, type PersonalAnalysisData } from "@/services/personalAnalysisApi";
 import html2canvas from "html2canvas";
-import { useHideTurtleGuide } from "@/shared/contexts/HideTurtleGuideContext";
-import { TabNavigation } from "@/shared/components/TabNavigation";
-import { GlassCard } from "@/shared/ui/core/GlassCard";
+import { useHideTurtleGuide } from "@/contexts/HideTurtleGuideContext";
+import { TabNavigation } from "@/components/common/TabNavigation";
+import { GlassCard } from "@/components/ui/core/GlassCard";
 
 // --- Types ---
 export interface AnalysisSectionProps {
@@ -162,7 +162,7 @@ export const AnalysisSection: React.FC<AnalysisSectionProps> = ({
         setIsSavingShare(true);
         try {
             // 관상 분석 데이터 준비
-            const faceAnalysisData: any = {};
+            const faceAnalysisData: PersonalAnalysisData["faceAnalysis"] = {};
             
             // totalReview에서 faceOverview, careerFortune, lifeReview 가져오기
             if (totalReviewData?.faceOverview) {
@@ -192,7 +192,7 @@ export const AnalysisSection: React.FC<AnalysisSectionProps> = ({
             console.log("📦 저장할 관상 분석 데이터:", faceAnalysisData);
 
             // 체질 분석 데이터 준비 (체질 풀이에 필요한 sajuInfo와 totalReview 포함)
-            const constitutionData: any = {
+            const constitutionData: NonNullable<PersonalAnalysisData["constitutionAnalysis"]> = {
                 phase: constitutionPhase,
                 selectedMenuIdx: constitutionSelectedMenuIdx,
                 // 체질 풀이에 필요한 데이터
@@ -303,7 +303,7 @@ export const AnalysisSection: React.FC<AnalysisSectionProps> = ({
                 ]}
                 activeTab={currentTab}
                 onTabChange={(tabId) => {
-                    setCurrentTab(tabId as any);
+                    setCurrentTab(tabId as "physiognomy" | "constitution" | "future" | "ssafy-cut");
                 }}
                 activeColor="green"
             />

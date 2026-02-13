@@ -1,20 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Loader2, AlertCircle, Clock } from "lucide-react";
-import { ActionButton } from "@/shared/ui/core/ActionButton";
-import { getGroupAnalysis, type GroupAnalysisData, type AnalysisStatus } from "@/shared/api/groupAnalysisApi";
-import { ROUTES } from "@/shared/config/routes";
+import { ActionButton } from "@/components/ui/core/ActionButton";
+import { getGroupAnalysis, type GroupAnalysisData, type AnalysisStatus } from "@/services/groupAnalysisApi";
+import { ROUTES } from "@/routes/routes";
 import { GroupResult, type GroupAnalysisResultProp } from "./result/components/GroupResult";
-import type { GroupMember } from "@/shared/types";
-
-/**
- * URL pathname에서 UUID 추출
- * /group/share/9beefa5f-10a1-453c-9203-5aa7189bb14e -> 9beefa5f-10a1-453c-9203-5aa7189bb14e
- */
-function extractUuidFromPath(pathname: string): string | null {
-    const match = pathname.match(/^\/group\/share\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-    return match ? match[1] : null;
-}
+import type { GroupMember } from "@/types";
 
 /**
  * 저장된 GroupAnalysisData를 GroupResult가 사용하는 GroupAnalysisResultProp 형식으로 변환
@@ -106,11 +97,8 @@ function convertToGroupMembers(data: GroupAnalysisData): GroupMember[] {
  * GroupResult 컴포넌트를 재사용하여 싸피네컷 탭만 숨김
  */
 export const SharedGroupAnalysisSection: React.FC = () => {
-    const location = useLocation();
     const navigate = useNavigate();
-    
-    // URL에서 UUID 직접 추출 (useParams 대신)
-    const uuid = extractUuidFromPath(location.pathname);
+    const { uuid } = useParams<"uuid">();
     
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -149,12 +137,9 @@ export const SharedGroupAnalysisSection: React.FC = () => {
 
     // UUID로 데이터 조회
     useEffect(() => {
-        console.log("🔗 단체 분석 공유 페이지 접근, pathname:", location.pathname);
-        console.log("🔗 추출된 UUID:", uuid);
-        
         setIsLoading(true);
         fetchData();
-    }, [uuid, fetchData, location.pathname]);
+    }, [uuid, fetchData]);
 
     // 분석 중일 때 주기적으로 상태 확인 (polling)
     useEffect(() => {

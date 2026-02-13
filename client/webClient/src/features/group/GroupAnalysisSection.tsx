@@ -1,5 +1,5 @@
 import React from "react";
-import { GroupMember } from "@/shared/types";
+import { GroupMember } from "@/types";
 import { GroupResult } from "./result/components/GroupResult";
 
 /** 모임 궁합 API 응답 (members + groupCombination). 프론트 렌더링용 */
