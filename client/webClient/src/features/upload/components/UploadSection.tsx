@@ -1,9 +1,4 @@
-import React, {
-  useState,
-  useRef,
-  useCallback,
-  useEffect,
-} from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { GlassCard } from "@/shared/ui/core/GlassCard";
 import { ActionButton } from "@/shared/ui/core/ActionButton";
@@ -180,7 +175,7 @@ export const UploadSection: React.FC<UploadSectionProps> = ({
   >([]);
 
   // MediaPipe로 얼굴 검출 및 크롭 후 groupMembers 초기화 (단체 사진 등록 시 바로 호출 → 분석 후 step 3)
-  const processGroupPhoto = useCallback(async (photo: string) => {
+  async function processGroupPhoto(photo: string) {
     setFaceDetectionError(null);
     setIsSegmenting(true);
     const delayMs = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -196,7 +191,7 @@ export const UploadSection: React.FC<UploadSectionProps> = ({
           "얼굴을 인식하지 못했습니다. 다른 사진을 시도해 주세요."
         );
         setIsSegmenting(false);
-        setIsGroupPhotoConfirming(true); // 실패 시 확인 화면에서 에러 표시·재시도 가능
+        setIsGroupPhotoConfirming(true);
         return;
       }
       if (count === 1) {
@@ -216,7 +211,6 @@ export const UploadSection: React.FC<UploadSectionProps> = ({
         return;
       }
 
-      // 2명 이상 7명 이하: detectedCount, groupMembers(avatar: crops[i]), step 3
       setDetectedCount(count);
       const members: GroupMember[] = Array.from({ length: count }).map(
         (_, i) => ({
@@ -239,7 +233,7 @@ export const UploadSection: React.FC<UploadSectionProps> = ({
       setIsSegmenting(false);
       setIsGroupPhotoConfirming(true);
     }
-  }, [onNavigateToMembers]);
+  }
 
   useEffect(() => {
     if (isCapturing || isCameraActive) {
@@ -299,28 +293,22 @@ export const UploadSection: React.FC<UploadSectionProps> = ({
     }
   };
 
-  const handleNextStep = useCallback(() => {
+  function handleNextStep() {
     if (mode === "personal") {
       if (capturedImages[0] && !showSajuInput) {
-        // 촬영 완료 후 사주 정보 입력 화면으로
         setShowSajuInput(true);
       } else if (showSajuInput) {
-        // 사주 정보 입력 완료 후 분석 시작
-        // 이전 싸피네컷 사진 캐시 삭제 (개인용만)
         try {
           localStorage.removeItem("photoBoothSets_personal");
         } catch (error) {
           console.error("이전 촬영 데이터 삭제 실패:", error);
         }
-
-        // App.tsx에서 API 호출하도록 metadata 전달
-        // 더 이상 여기서 fetch 하지 않음
         onAnalyze(
           capturedImages as string[],
           [],
           sajuData,
-          undefined,  // groupMembers
-          faceMeshMetadata,  // metadata 전달
+          undefined,
+          faceMeshMetadata,
         );
       }
     } else {
@@ -330,17 +318,7 @@ export const UploadSection: React.FC<UploadSectionProps> = ({
         setIsGroupPhotoConfirming(true);
       }
     }
-  }, [
-    mode,
-    currentStep,
-    isGroupPhotoConfirming,
-    capturedImages,
-    processGroupPhoto,
-    onAnalyze,
-    showSajuInput,
-    sajuData,
-    faceMeshMetadata,
-  ]);
+  }
 
   // 촬영 플로우: 멤버 페이지로 이동 시 state로 전달된 initialGroupMembers 한 번만 적용 (업로드와 동일 구조)
   useEffect(() => {
