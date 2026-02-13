@@ -34,22 +34,23 @@ export function SharedGroupResultPage({
   const isCurrentUserSession =
     Boolean(currentGroupUuid) && pathname === `/group/share/${currentGroupUuid}`;
 
-  const content = isCurrentUserSession ? (
-    isAnalyzing ? (
+  let content;
+  if (!isCurrentUserSession) {
+    content = <SharedGroupAnalysisSection />;
+  } else if (isAnalyzing) {
+    content = (
       <AnalyzingSection
         isAnalyzing={isAnalyzing}
         analysisError={analysisError}
         analysisComplete={analysisDone}
         onRetry={onRetryAnalyzing}
       />
-    ) : analysisDone && groupAnalysisResult && groupSectionProps ? (
-      <GroupAnalysisSection {...groupSectionProps} />
-    ) : (
-      <SharedGroupAnalysisSection />
-    )
-  ) : (
-    <SharedGroupAnalysisSection />
-  );
+    );
+  } else if (analysisDone && groupAnalysisResult && groupSectionProps) {
+    content = <GroupAnalysisSection {...groupSectionProps} />;
+  } else {
+    content = <SharedGroupAnalysisSection />;
+  }
 
   return (
     <motion.div

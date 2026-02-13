@@ -34,22 +34,23 @@ export function SharedPersonalResultPage({
   const isCurrentUserSession =
     Boolean(currentPersonalUuid) && pathname === `/personal/${currentPersonalUuid}`;
 
-  const content = isCurrentUserSession ? (
-    isAnalyzing ? (
+  let content;
+  if (!isCurrentUserSession) {
+    content = <SharedAnalysisSection />;
+  } else if (isAnalyzing) {
+    content = (
       <AnalyzingSection
         isAnalyzing={isAnalyzing}
         analysisError={analysisError}
         analysisComplete={analysisDone}
         onRetry={onRetryAnalyzing}
       />
-    ) : analysisDone && faceAnalysisResult && analysisSectionProps ? (
-      <AnalysisSection {...analysisSectionProps} />
-    ) : (
-      <SharedAnalysisSection />
-    )
-  ) : (
-    <SharedAnalysisSection />
-  );
+    );
+  } else if (analysisDone && faceAnalysisResult && analysisSectionProps) {
+    content = <AnalysisSection {...analysisSectionProps} />;
+  } else {
+    content = <SharedAnalysisSection />;
+  }
 
   return (
     <motion.div
