@@ -31,7 +31,8 @@
 - `welstoryLunch` — welstory 연동(8002)
 
 ### 인프라 구성도
-![image](/uploads/03dca623c6c03128382d45a2353cbeed/image.png){width=521 height=456}
+<img width="1388" height="1216" alt="image" src="https://github.com/user-attachments/assets/487556ba-327f-4851-a36c-68f8a67e22e4" />
+
 
 # 2. 프로젝트에서 사용하는 외부 서비스 정보
 - GMS : key는 .env에 정의 후 compose에서 알아서 적용됨
@@ -42,50 +43,67 @@
 
 # 3. 기능 소개
 ### 개인 관상 기능 요약
-![image](/uploads/cf2e495308f8eab2b469575db78f79b5/image.png){width=769 height=407}
+<img width="2050" height="1084" alt="image" src="https://github.com/user-attachments/assets/3cfa3634-3bb8-4a5c-a649-99fe2ed310e4" />
+
 
 ### 모임 관상 기능 요약
-![image](/uploads/63e4408415e8b1d79187f9a834fefe8c/image.png){width=754 height=410}
+<img width="2010" height="1092" alt="image" src="https://github.com/user-attachments/assets/efcf4a4c-7249-4dc0-891c-9f646bf910ad" />
+
 
 ### 개인 관상 상세
 - 메인 페이지
-![image](/uploads/e8ef02b5a7e1efb01f749060e16ded3c/image.png){width=900 height=511}
+<img width="2868" height="1626" alt="image" src="https://github.com/user-attachments/assets/2362144e-ebc3-4fc1-84a0-7e9a0c455911" />
+
 
 - 개인 관상 클릭 후 사진 촬영 or 사진 업로드
-![image](/uploads/3f978b719d99d76f7690fd3164922726/image.png){width=900 height=508}
-![image](/uploads/af8b23f3e42b28cdf61c2061b724245c/image.png){width=900 height=505}
+<img width="2880" height="1622" alt="image" src="https://github.com/user-attachments/assets/92d781da-e540-448f-8cd9-230f29774323" />
+
+<img width="2880" height="1614" alt="image" src="https://github.com/user-attachments/assets/349414f4-bc56-46fa-ad97-3e5700dc7942" />
 
 - 사주 정보 입력 후 풀이 받기
-![image](/uploads/4c31ece1a3ad94bc93bdb6d65e09b3d0/image.png){width=900 height=507}
+<img width="2866" height="1612" alt="image" src="https://github.com/user-attachments/assets/2df4c6a7-ef4a-4833-9645-45a566f84674" />
+
 
 - 분석 결과 확인
 - 분석 도중 / 이후 싸피 네컷 촬영 가능 (브라우저에서 이미지 다운로드 가능)
 - 결과탭에서 미래의 나 확인 가능 (10, 20, 30년 후 미래 나의 이미지 생성)
 - 체질 분석에서 웰스토리API 와 연동하여 나의 관상 / 사주 분석 결과 체질에 맞는 오늘의 점심메뉴 추천
-![image](/uploads/5a3fc68f9735f08b1a922fab20a495d3/image.png){width=900 height=506}
-![image](/uploads/c65a2d6b8cf5a75045cf02c47ec9de06/image.png){width=900 height=456}
-![image](/uploads/3b6139df2bfb97aad68a6322e2dc05b7/image.png){width=900 height=506}
-![image](/uploads/ace3b7a66b79860c07e21440f1571fa0/image.png){width=900 height=505}
+<img width="2876" height="1614" alt="image" src="https://github.com/user-attachments/assets/3b5b7548-12a2-498e-aa53-f83cd7af7d0c" />
+
+<img width="2880" height="1458" alt="image" src="https://github.com/user-attachments/assets/aa9e3280-b165-4ff8-8c14-1ba01371c1f2" />
+
+<img width="2878" height="1618" alt="image" src="https://github.com/user-attachments/assets/0aa787a0-9146-46e8-b9b2-bfdd0119072b" />
+
+<img width="2880" height="1616" alt="image" src="https://github.com/user-attachments/assets/c93013f9-7dd5-4c7d-8db0-f44be781f895" />
+
 
 - 결과 링크 저장 가능(사진은 DB에 저장 안함)
-![스크린샷_2026-02-09_092017](/uploads/afb0d4b360b1820d6b10c6ade8dbfb4f/스크린샷_2026-02-09_092017.png){width=900 height=507}
+<img width="2879" height="1620" alt="image" src="https://github.com/user-attachments/assets/071b0471-a08b-4394-ae3c-59c335f05e04" />
+
 
 ### 모임 궁합 상세
 - 모임 궁합 클릭 후 사진 촬영 or 사진 업로드
-![image](/uploads/4915daf3d863440e85aa4a3f81b201ff/image.png){width=900 height=500}
+<img width="2880" height="1600" alt="image" src="https://github.com/user-attachments/assets/0ca069d3-7ecf-45d2-b85a-0ac3bd20bcc9" />
+
 
 - 감지된 각 유저별 사주 정부 입력 후 풀이 받기
-![image](/uploads/d74c7ef22a311d02367bda5664e0e2ae/image.png){width=900 height=506}
+<img width="2880" height="1618" alt="image" src="https://github.com/user-attachments/assets/38a39aeb-a302-41e5-b3ef-5bff777976b8" />
+
 
 - 분석 결과 확인 및 결과 링크 저장 가능(사진은 DB에 저장 안함), 부여받은 점수로 랭킹 등록 가능
 - 분석 도중 / 이후 싸피 네컷 촬영 가능 (브라우저에서 이미지 다운로드 가능)
-![image](/uploads/01647e339efe4d91f323d03d60512255/image.png){width=900 height=508}
-![image](/uploads/03cb039a7c3ccc1a315b82c9df760019/image.png){width=900 height=500}
-![image](/uploads/be3018b69956fb0bb43fc14e7ea85047/image.png){width=900 height=505}
-![image](/uploads/a61aac778f8fef0047e5639e79229337/image.png){width=900 height=511}
+<img width="2880" height="1622" alt="image" src="https://github.com/user-attachments/assets/f3c65a15-b635-489b-8741-38a634505fc0" />
+
+<img width="2880" height="1600" alt="image" src="https://github.com/user-attachments/assets/f64d73c5-14aa-403a-9362-ec1dbf936418" />
+
+<img width="2880" height="1612" alt="image" src="https://github.com/user-attachments/assets/9f144fbb-40a1-4aea-a6d1-832c2125382e" />
+
+<img width="2880" height="1634" alt="image" src="https://github.com/user-attachments/assets/c7711cfe-0a82-494b-b0d0-b693c2e70ad5" />
+
 
 - 모임 결과도 개인 결과와 동일하게 링크 저장 가능(사진은 DB에 저장 안함)
 
 - 상단의 모임 랭킹 탭에서 랭킹 목록 조회 가능
-![image](/uploads/c054ed1bf23ec866c15622c1ccbc2b18/image.png){width=900 height=460}
+<img width="2866" height="1462" alt="image" src="https://github.com/user-attachments/assets/c3c42f43-a1cc-4810-b450-c1cd37c99dec" />
+
 
